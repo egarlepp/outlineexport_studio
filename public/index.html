@@ -80,6 +80,13 @@
     .viewer iframe{width:100%;height:70vh;border:0;background:#fff;border-radius:8px}
     .doc h1,.doc h2,.doc h3{border-bottom:1px solid var(--border-soft);padding-bottom:4px}
     .pill{display:inline-block;padding:0 6px;border-radius:999px;background:var(--panel-2);border:1px solid var(--border);margin-left:6px;font-size:12px}
+    .restore-summary{margin-top:12px}
+    .restore-summary .counts{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}
+    .restore-summary .counts b{font-size:18px;display:block}
+    .restore-summary ul.outline{list-style:none;margin:6px 0 0;padding:8px;max-height:260px;overflow:auto;background:var(--inset);border:1px solid var(--border-soft);border-radius:10px}
+    .restore-summary ul.outline li{padding:1px 0}
+    .restore-summary .warn{color:var(--warn)}
+    .restore-summary .fail{color:var(--err)}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
     @media (max-width:980px){ .preview{grid-template-columns:1fr} }
   </style>
@@ -112,8 +119,10 @@
           <option value="outline-markdown" selected>Markdown</option>
           <option value="html">HTML</option>
           <option value="json">JSON (native exports only)</option>
+          <option value="outline-import">Outline re-import (Markdown zip)</option>
         </select>
         <p class="note" id="jsonNote" hidden>Collections marked <strong>Fallback</strong> can't export JSON; they will be exported as Markdown.</p>
+        <p class="note" id="importNote" hidden>Makes a zip Outline can import again: in Outline, <strong>Settings → Import → Markdown</strong> (admins only). Keeps the page tree, order, titles, images and links between pages. Authors, dates, comments and history are not kept. To restore without admin rights, use the <strong>Restore</strong> tab.</p>
       </div>
       <div>
         <label class="field-label" for="layout">Folder layout (fallback exports)</label>
@@ -185,6 +194,7 @@
   <div class="tabs" role="tablist" aria-label="Results">
     <button type="button" role="tab" id="tabDownloads" class="tab" aria-selected="true" aria-controls="paneDownloads">Downloads <span id="dlCount" class="pill">0</span></button>
     <button type="button" role="tab" id="tabPreview" class="tab" aria-selected="false" aria-controls="panePreview" tabindex="-1">Preview</button>
+    <button type="button" role="tab" id="tabRestore" class="tab" aria-selected="false" aria-controls="paneRestore" tabindex="-1">Restore</button>
     <button type="button" role="tab" id="tabDocs" class="tab" aria-selected="false" aria-controls="paneDocs" tabindex="-1">Docs</button>
     <button type="button" role="tab" id="tabProfile" class="tab" aria-selected="false" aria-controls="paneProfile" tabindex="-1">Profile</button>
   </div>
@@ -210,6 +220,44 @@
       <nav id="tree" class="tree" aria-label="Pages in zip"></nav>
       <div id="viewer" class="viewer"><em class="hint">Choose a page on the left.</em></div>
     </div>
+  </section>
+
+  <section id="paneRestore" class="pane card" role="tabpanel" aria-labelledby="tabRestore" hidden>
+    <h2 class="h">Restore a backup to Outline</h2>
+    <p class="hint" style="margin-top:0">Recreates a backup's pages in an Outline collection with the API key the server was started with.
+      You need permission to create pages in that collection; admin rights are not needed. Works with this tool's zips
+      (Markdown or HTML, nested or flat) and with Outline's own Markdown exports.</p>
+    <div class="grid auto">
+      <div>
+        <label class="field-label" for="restoreZip">Backup zip</label>
+        <select id="restoreZip"><option value="">No zips yet</option></select>
+      </div>
+      <div>
+        <label class="field-label" for="restoreCollection">Restore into collection</label>
+        <select id="restoreCollection"><option value="">Click Load collections first</option></select>
+      </div>
+    </div>
+    <fieldset style="border:0;padding:0;margin:12px 0 0">
+      <legend class="field-label">Where to put the pages</legend>
+      <label class="inline-label"><input type="radio" name="restoreMode" id="restoreModePage" value="page" checked /> Under a new page</label>
+      <label class="inline-label"><input type="radio" name="restoreMode" id="restoreModeRoot" value="root" /> At the top of the collection</label>
+      <div id="restorePageTitleRow" style="margin-top:8px">
+        <label class="field-label" for="restorePageTitle">New page title</label>
+        <input id="restorePageTitle" type="text" placeholder="Restored from … (date)" />
+        <p class="hint" style="margin:4px 0 0">Keeps the restored pages together, so a restore you don't want can be removed by deleting one page.</p>
+      </div>
+    </fieldset>
+    <label class="inline-label" style="margin-top:12px"><input type="checkbox" id="restorePublish" checked /> Publish the restored pages (otherwise they're created as drafts)</label>
+    <div class="row" style="margin-top:12px">
+      <button id="btnRestoreCheck" type="button">Check backup</button>
+      <button id="btnRestoreStart" type="button" disabled>Restore</button>
+      <button id="btnRestoreCancel" type="button" hidden>Cancel</button>
+      <button id="btnRestoreRetry" type="button" hidden>Retry failed pages</button>
+      <span id="restoreStatus" role="status" aria-live="polite" style="margin-left:auto"></span>
+    </div>
+    <progress id="restoreProgress" max="100" value="0" hidden style="width:100%;margin-top:12px"></progress>
+    <div id="restoreSummary" class="restore-summary"></div>
+    <div class="log" id="restoreLog" role="log" aria-label="Restore log" hidden></div>
   </section>
 
   <section id="paneDocs" class="pane card" role="tabpanel" aria-labelledby="tabDocs" hidden>

@@ -13,15 +13,41 @@ const JSZip = require('jszip');
 
 const IMG = '11111111-1111-1111-1111-111111111111';
 const TREE = [
-  { id: 'a', title: 'Getting Started', children: [
-    { id: 'a1', title: 'Install', children: [{ id: 'a1x', title: 'Windows Setup', children: [] }] },
+  { id: 'a', title: 'Getting Started', url: '/doc/getting-started-GetStart01', children: [
+    { id: 'a1', title: 'Install', url: '/doc/install-Install001', children: [
+      { id: 'a1x', title: 'Windows Setup', url: '/doc/windows-setup-WinSetup01', children: [] },
+    ] },
   ] },
-  { id: 'b', title: 'FAQ', children: [] },
-  { id: 'b2', title: 'faq', children: [] },
+  { id: 'b', title: 'FAQ', url: '/doc/faq-FaqPage001', children: [] },
+  { id: 'b2', title: 'faq', url: '/doc/faq-FaqPage002', children: [] },
 ];
 const BY_ID = {};
 (function walk(nodes) { for (const n of nodes) { BY_ID[n.id] = n; walk(n.children); } })(TREE);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+// What the mock Outline was asked to create, for the restore tests.
+const outline = { created: [], imported: [], uploads: [], updates: [], docs: new Map(), seq: 0 };
+function resetOutline() { outline.created = []; outline.imported = []; outline.uploads = []; outline.updates = []; outline.docs = new Map(); }
+function multipartFields(raw) {
+  const fields = {};
+  for (const m of raw.matchAll(/name="([^"]+)"(?:; filename="([^"]*)")?\r\n(?:Content-Type: [^\r]*\r\n)?\r\n([\s\S]*?)\r\n--/g)) {
+    fields[m[1]] = m[2] !== undefined ? { filename: m[2], content: m[3] } : m[3];
+  }
+  return fields;
+}
+function newDoc(fields) {
+  outline.seq++;
+  const id = `new-${outline.seq}`;
+  const doc = { id, url: `/doc/restored-${String(outline.seq).padStart(10, 'R')}`, ...fields };
+  outline.docs.set(id, doc);
+  return doc;
+}
+function documentText(id) {
+  const doc = BY_ID[id];
+  let text = `# ${doc.title}\n\n![img](/api/attachments.redirect?id=${IMG})\n`;
+  if (id === 'a1x') text += `\nSee [Getting Started](/doc/getting-started-GetStart01#intro) and [elsewhere](https://other.example/doc/x-GetStart01).\n`;
+  return text;
+}
 
 let mock, server, mockPort, serverPort, exportDir;
 
@@ -40,12 +66,15 @@ async function freePort() {
 
 before(async () => {
   mock = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', c => { body += c; });
+    const chunks = [];
+    req.on('data', c => { chunks.push(c); });
     req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('latin1');
       if (req.url.startsWith('/files/')) { res.setHeader('content-type', 'image/png'); return res.end(PNG); }
       const route = req.url.replace(/^\/api/, '');
-      const json = body ? JSON.parse(body) : {};
+      const isMultipart = /multipart\/form-data/.test(req.headers['content-type'] || '');
+      const json = !isMultipart && raw ? JSON.parse(raw) : {};
+      const authed = req.headers.authorization === 'Bearer test-key';
       if (route === '/attachments.redirect') {
         res.statusCode = 302;
         res.setHeader('location', `http://127.0.0.1:${mockPort}/files/${json.id}.png`);
@@ -54,11 +83,49 @@ before(async () => {
       let reply;
       switch (route) {
         case '/auth.info': reply = { data: { user: { name: 'Test' } } }; break;
-        case '/collections.list': reply = { data: [{ id: 'col', name: 'Team Handbook' }], policies: [{ id: 'col', abilities: { export: false } }] }; break;
+        case '/collections.list': reply = { data: [{ id: 'col', name: 'Team Handbook' }], policies: [{ id: 'col', abilities: { export: false, createDocument: true } }] }; break;
         case '/collections.documents': reply = { data: TREE }; break;
         case '/documents.info': {
+          if (outline.docs.has(json.id)) { const d = outline.docs.get(json.id); reply = { data: { id: d.id, title: d.title, text: d.text } }; break; }
           const doc = BY_ID[json.id];
-          reply = { data: { title: doc.title, text: `# ${doc.title}\n\n![img](/api/attachments.redirect?id=${IMG})\n` } };
+          if (doc) reply = { data: { title: doc.title, text: documentText(json.id) } };
+          break;
+        }
+        case '/attachments.create': {
+          const n = outline.uploads.length + 1;
+          reply = { data: { uploadUrl: '/api/files.create', form: { key: `uploads/${n}/${json.name}` },
+            attachment: { id: `att-${n}`, url: `/api/attachments.redirect?id=att-${n}` } } };
+          break;
+        }
+        case '/files.create': {
+          if (!authed) { res.statusCode = 401; return res.end('{}'); }
+          const f = multipartFields(raw);
+          outline.uploads.push({ key: f.key, filename: f.file?.filename, bytes: f.file?.content.length });
+          res.statusCode = 200; return res.end('{}');
+        }
+        case '/documents.create': {
+          const doc = newDoc({ title: json.title, text: json.text, collectionId: json.collectionId, parentDocumentId: json.parentDocumentId || null, publish: json.publish });
+          outline.created.push(doc);
+          reply = { data: { id: doc.id, url: doc.url } };
+          break;
+        }
+        case '/documents.import': {
+          if (!authed) { res.statusCode = 401; return res.end('{}'); }
+          const f = multipartFields(raw);
+          const html = f.file?.content || '';
+          const title = (/<title>([^<]*)<\/title>/.exec(html) || [])[1] || f.file?.filename;
+          // Roughly what Outline's converter does with links: Markdown links with the same href.
+          const text = [...html.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(m => `[${m[2]}](${m[1]})`).join('\n');
+          const doc = newDoc({ title, text, html, collectionId: f.collectionId, parentDocumentId: f.parentDocumentId || null, publish: f.publish === 'true' });
+          outline.imported.push(doc);
+          reply = { data: { id: doc.id, url: doc.url } };
+          break;
+        }
+        case '/documents.update': {
+          outline.updates.push({ id: json.id, text: json.text });
+          const d = outline.docs.get(json.id);
+          if (d) d.text = json.text;
+          reply = { data: { id: json.id } };
           break;
         }
         default: break;
@@ -247,4 +314,122 @@ test('exporter page shows the package.json version beside its name', async () =>
   assert.equal(config.version, version);
   const html = await (await fetch(`http://127.0.0.1:${serverPort}/`)).text();
   assert.match(html, /Outline Export Studio <span[^>]*id="appVersion"/);
+});
+
+// ---------- Outline re-import format ----------
+test('Outline re-import zip matches what Outline\'s Markdown importer reads', async () => {
+  const r = await api('/export.fallback.save3', { id: 'col', format: 'outline-import', layout: 'flat', outDir: 'reimport' });
+  assert.equal(r.status, 200, r.text);
+  const j = JSON.parse(r.text);
+  assert.equal(j.layout, 'nested', 'the importer needs the nested layout, whatever was asked');
+  assert.equal(path.basename(j.path), 'Team Handbook (Outline import).zip');
+  const zip = await JSZip.loadAsync(fs.readFileSync(j.path));
+  const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+  assert.deepEqual(names.filter(n => n.endsWith('.md')), [
+    'Team Handbook/Getting-Started.md',
+    'Team Handbook/Getting-Started/Install.md',
+    'Team Handbook/Getting-Started/Install/Windows-Setup.md',
+    'Team Handbook/FAQ.md',
+    'Team Handbook/faq-2.md',
+  ], 'real collection name on top, pages in sidebar order');
+  assert.ok(names.includes(`Team Handbook/attachments/${IMG}.png`));
+  const deep = await zip.file('Team Handbook/Getting-Started/Install/Windows-Setup.md').async('string');
+  assert.match(deep, /^---\ntitle: "Windows Setup"\n---\n\n/);
+  assert.doesNotMatch(deep, /^# Windows Setup/m, 'no repeated title heading');
+  assert.match(deep, new RegExp(`!\\[img\\]\\(\\.\\./\\.\\./attachments/${IMG}\\.png\\)`));
+  assert.match(deep, /\[Getting Started\]\(\.\.\/\.\.\/Getting-Started\.md#intro\)/, 'link to another page becomes a relative .md path');
+  assert.match(deep, /\(https:\/\/other\.example\/doc\/x-GetStart01\)/, 'links to other hosts are left alone');
+  const structure = JSON.parse(await zip.file('Team Handbook/_structure.json').async('string'));
+  assert.equal(structure.format, 'outline-import');
+  assert.equal(structure.documents.find(d => d.id === 'a').url, '/doc/getting-started-GetStart01');
+});
+
+// ---------- Restore to Outline ----------
+async function restoreAndWait(body) {
+  const start = await api('/restore.start', body);
+  assert.equal(start.status, 200, start.text);
+  let job = JSON.parse(start.text).job;
+  const deadline = Date.now() + 15000;
+  while (job.state === 'running' || job.state === 'queued') {
+    assert.ok(Date.now() < deadline, 'restore did not finish');
+    await new Promise(r => setTimeout(r, 50));
+    job = (await (await fetch(`http://127.0.0.1:${serverPort}/api/restore.status?id=${job.id}`)).json()).job;
+  }
+  return job;
+}
+const byTitle = list => Object.fromEntries(list.filter(d => d.title).map(d => [d.title, d]));
+
+test('restore check reads a backup without touching Outline', async () => {
+  const exp = JSON.parse((await api('/export.fallback.save3', { id: 'col', format: 'outline-markdown', outDir: 'restore-md' })).text);
+  resetOutline();
+  const r = await api('/restore.plan', { path: exp.path });
+  assert.equal(r.status, 200, r.text);
+  const plan = JSON.parse(r.text);
+  assert.equal(plan.pageCount, 5);
+  assert.equal(plan.attachmentCount, 1, 'the shared image is uploaded once');
+  assert.equal(plan.linkCount, 1);
+  assert.deepEqual(plan.outline.map(p => `${p.depth}:${p.title}`), ['0:Getting Started', '1:Install', '2:Windows Setup', '0:FAQ', '0:faq']);
+  assert.equal(outline.created.length + outline.uploads.length, 0, 'a check sends nothing to Outline');
+});
+
+test('restore recreates Markdown pages under a new page, with images and links', async () => {
+  const exp = JSON.parse((await api('/export.fallback.save3', { id: 'col', format: 'outline-markdown', outDir: 'restore-md2' })).text);
+  resetOutline();
+  const job = await restoreAndWait({ path: exp.path, collectionId: 'col', mode: 'page', pageTitle: 'Restored test' });
+  assert.equal(job.state, 'finished', JSON.stringify(job.failures));
+  assert.equal(job.done, 5);
+  const t = byTitle(outline.created);
+  assert.equal(outline.created.length, 6, 'holder page + 5 pages');
+  const holder = t['Restored test'];
+  assert.equal(holder.parentDocumentId, null);
+  assert.equal(t['Getting Started'].parentDocumentId, holder.id);
+  assert.equal(t['Install'].parentDocumentId, t['Getting Started'].id);
+  assert.equal(t['Windows Setup'].parentDocumentId, t['Install'].id);
+  assert.equal(t['FAQ'].parentDocumentId, holder.id);
+  for (const d of outline.created) { assert.equal(d.collectionId, 'col'); assert.equal(d.publish, true); }
+  assert.equal(outline.uploads.length, 1, 'shared image uploaded once');
+  assert.match(t['Windows Setup'].text, /!\[img\]\(\/api\/attachments\.redirect\?id=att-1\)/);
+  assert.doesNotMatch(t['Windows Setup'].text, /^# Windows Setup/m, 'title is not repeated in the body');
+  const upd = outline.updates.find(u => u.id === t['Windows Setup'].id);
+  assert.ok(upd, 'links were updated after all pages existed');
+  assert.ok(upd.text.includes(`[Getting Started](${t['Getting Started'].url}#intro)`), upd.text);
+  assert.match(upd.text, /\[elsewhere\]\(https:\/\/other\.example\/doc\/x-GetStart01\)/, 'external links untouched');
+  assert.ok(job.logPath && fs.existsSync(job.logPath), 'a restore log is written next to the zip');
+  assert.equal(job.rootUrl, holder.url);
+});
+
+test('restore imports HTML backups with documents.import and keeps the tree', async () => {
+  const exp = JSON.parse((await api('/export.fallback.save3', { id: 'col', format: 'html', outDir: 'restore-html' })).text);
+  resetOutline();
+  const job = await restoreAndWait({ path: exp.path, collectionId: 'col', mode: 'root', publish: false });
+  assert.equal(job.state, 'finished', JSON.stringify(job.failures));
+  assert.equal(outline.created.length, 0, 'no holder page in "top of the collection" mode');
+  assert.equal(outline.imported.length, 5);
+  const t = byTitle(outline.imported);
+  assert.equal(t['Getting Started'].parentDocumentId, null);
+  assert.equal(t['Windows Setup'].parentDocumentId, t['Install'].id);
+  assert.equal(t['FAQ'].publish, false);
+  assert.match(t['Windows Setup'].html, /src="\/api\/attachments\.redirect\?id=att-1"/);
+});
+
+test('restore reads Outline re-import zips and relinks their relative .md links', async () => {
+  const exp = JSON.parse((await api('/export.fallback.save3', { id: 'col', format: 'outline-import', outDir: 'restore-import' })).text);
+  resetOutline();
+  const job = await restoreAndWait({ path: exp.path, collectionId: 'col', mode: 'root' });
+  assert.equal(job.state, 'finished', JSON.stringify(job.failures));
+  const t = byTitle(outline.created);
+  assert.equal(t['Windows Setup'].parentDocumentId, t['Install'].id);
+  const upd = outline.updates.find(u => u.id === t['Windows Setup'].id);
+  assert.ok(upd && upd.text.includes(`(${t['Getting Started'].url}#intro)`), upd && upd.text);
+});
+
+test('restore refuses bad input', async () => {
+  const exp = JSON.parse((await api('/export.fallback.save3', { id: 'col', outDir: 'restore-bad' })).text);
+  assert.equal((await api('/restore.start', { path: exp.path, collectionId: '../x' })).status, 400);
+  assert.equal((await api('/restore.plan', { path: '/etc/passwd' })).status, 400);
+  assert.equal((await api('/restore.plan', { path: '../outside.zip' })).status, 400);
+  fs.writeFileSync(path.join(exportDir, 'not-a-zip.zip'), 'nope');
+  const bad = await api('/restore.plan', { path: 'not-a-zip.zip' });
+  assert.equal(bad.status, 400);
+  assert.match(bad.text, /not a readable zip/);
 });
