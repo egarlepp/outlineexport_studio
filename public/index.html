@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Outline Exporter</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box}
+    :root{
+      color-scheme: dark;
+      --bg:#0b1020; --panel:#121a2e; --panel-2:#0e1630; --inset:#0b1430; --border:#2a3555; --border-soft:#1c2745;
+      --text:#e8eefc; --muted:#a7b4d4; --label:#aab7d7; --heading:#d8e5ff; --accent:#6aa2ff;
+      --btn-top:#1a2b5f; --btn-bottom:#14224a; --btn-border:#2b66ff; --row-hover:#0f1832;
+      --ok:#4ade80; --warn:#fbbf24; --err:#f87171;
+      --badge-native-bg:#0f2f22; --badge-native-fg:#86efac; --badge-fallback-bg:#33260b; --badge-fallback-fg:#fcd34d;
+    }
+    @media (prefers-color-scheme: light){
+      :root{
+        color-scheme: light;
+        --bg:#f3f5fa; --panel:#ffffff; --panel-2:#f7f9fd; --inset:#f7f9fd; --border:#cfd7e6; --border-soft:#e3e8f2;
+        --text:#141b2d; --muted:#55627d; --label:#3d4a66; --heading:#0f1a33; --accent:#2457d6;
+        --btn-top:#ffffff; --btn-bottom:#eef2fb; --btn-border:#9db3e6; --row-hover:#f1f5fd;
+        --ok:#15803d; --warn:#a16207; --err:#b91c1c;
+        --badge-native-bg:#dcfce7; --badge-native-fg:#166534; --badge-fallback-bg:#fef3c7; --badge-fallback-fg:#92400e;
+      }
+    }
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,Cantarell,"Noto Sans","Helvetica Neue",Arial,sans-serif}
+    .wrap{max-width:1200px;margin:24px auto;padding:0 16px}
+    h1.h,h2.h{font-size:18px;font-weight:700;margin:0 0 8px;color:var(--heading)}
+    h1.h{font-size:20px}
+    .card{background:var(--panel);border:1px solid var(--border-soft);border-radius:16px;padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.12);margin-bottom:16px}
+    .grid{display:grid;gap:12px}
+    .auto{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .hint{color:var(--muted);font-size:13px}
+    .field-label{display:block;font-weight:600;margin-bottom:6px;color:var(--label)}
+    .inline-label{display:inline-flex;gap:6px;align-items:center;font-weight:500;color:var(--text);margin:0 12px 0 0}
+    input,select,button,textarea{font:inherit;border-radius:10px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);padding:9px 12px;max-width:100%}
+    input[type="text"],select,textarea{width:100%}
+    input[type="checkbox"],input[type="radio"]{width:auto;accent-color:var(--accent)}
+    button{cursor:pointer;border-color:var(--btn-border);background:linear-gradient(180deg,var(--btn-top),var(--btn-bottom))}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{padding:8px 10px;border-bottom:1px solid var(--border-soft);vertical-align:middle;text-align:left}
+    th{color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+    tbody tr:hover td{background:var(--row-hover)}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .log{background:var(--inset);border:1px solid var(--border-soft);border-radius:12px;padding:10px;max-height:240px;min-height:96px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;margin-top:12px}
+    .conn{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0 12px}
+    .conn dt{color:var(--muted)}
+    .conn dd{margin:0;word-break:break-all}
+    .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted);margin-right:6px;vertical-align:middle}
+    .dot.ok{background:var(--ok)} .dot.err{background:var(--err)} .dot.wait{background:var(--warn)}
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+    .badge.native{background:var(--badge-native-bg);color:var(--badge-native-fg)}
+    .badge.fallback{background:var(--badge-fallback-bg);color:var(--badge-fallback-fg)}
+    .status{font-weight:600}
+    .status.s-complete{color:var(--ok)} .status.s-error{color:var(--err)}
+    .status.s-exporting,.status.s-building,.status.s-creating,.status.s-queued{color:var(--warn)}
+    .note{margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid var(--warn);color:var(--text);font-size:13px}
+    .note[hidden]{display:none}
+    .tabs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    .tab{padding:8px 12px;border-radius:8px;background:var(--panel-2);border:1px solid var(--border)}
+    .tab[aria-selected="true"]{outline:2px solid var(--accent)}
+    .pane{margin-top:12px}
+    .pane[hidden]{display:none}
+    .preview{display:grid;grid-template-columns:300px 1fr;gap:12px;min-height:420px}
+    .tree{background:var(--inset);border:1px solid var(--border-soft);border-radius:10px;padding:8px;overflow:auto;max-height:75vh}
+    .tree ul{list-style:none;margin:0;padding-left:14px}
+    .tree > ul{padding-left:0}
+    .tree li{margin:0}
+    .tree .folder{display:block;color:var(--muted);padding:4px 6px;font-size:13px}
+    .tree a{display:block;text-decoration:none;color:var(--text);padding:4px 6px;border-radius:6px}
+    .tree a:hover{background:var(--row-hover)}
+    .tree a[aria-current="page"]{background:var(--row-hover);outline:1px solid var(--accent)}
+    .viewer{background:var(--inset);border:1px solid var(--border-soft);border-radius:10px;padding:12px;overflow:auto}
+    .viewer iframe{width:100%;height:70vh;border:0;background:#fff;border-radius:8px}
+    .doc h1,.doc h2,.doc h3{border-bottom:1px solid var(--border-soft);padding-bottom:4px}
+    .pill{display:inline-block;padding:0 6px;border-radius:999px;background:var(--panel-2);border:1px solid var(--border);margin-left:6px;font-size:12px}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    @media (max-width:980px){ .preview{grid-template-columns:1fr} }
+  </style>
+  <script src="/vendor/jszip.min.js" defer></script>
+  <script src="/vendor/marked.umd.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main class="wrap">
+  <section class="card" aria-labelledby="connHeading">
+    <h1 class="h" id="connHeading">Outline Exporter <span class="hint mono" id="appVersion"></span></h1>
+    <p class="hint" style="margin:0">The server connects to Outline with the address and API key it was started with
+      (<code>OUTLINE_BASE</code> and <code>OUTLINE_API_KEY</code>). Restart it with the launcher to change them.</p>
+    <dl class="conn">
+      <dt>Outline</dt><dd id="connBase" class="mono">…</dd>
+      <dt>API key</dt><dd id="connKey">…</dd>
+      <dt>Status</dt><dd><span class="dot" id="connDot"></span><span id="connStatus">Not checked yet</span></dd>
+    </dl>
+    <div class="row">
+      <button id="btnHealth" type="button">Check connection</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="optsHeading">
+    <h2 class="h" id="optsHeading">Export options</h2>
+    <div class="grid auto">
+      <div>
+        <label class="field-label" for="format">Export format</label>
+        <select id="format">
+          <option value="outline-markdown" selected>Markdown</option>
+          <option value="html">HTML</option>
+          <option value="json">JSON (native exports only)</option>
+        </select>
+        <p class="note" id="jsonNote" hidden>Collections marked <strong>Fallback</strong> can't export JSON; they will be exported as Markdown.</p>
+      </div>
+      <div>
+        <label class="field-label" for="layout">Folder layout (fallback exports)</label>
+        <select id="layout">
+          <option value="nested" selected>Nested: folders follow Outline's page tree</option>
+          <option value="flat">Flat: one folder per page (pre-6.3)</option>
+        </select>
+        <p class="hint" style="margin:6px 0 0">Native exports use Outline's own layout.</p>
+      </div>
+      <div>
+        <label class="field-label" for="query">Search collections</label>
+        <input id="query" type="text" placeholder="e.g. Handbook" />
+      </div>
+    </div>
+
+    <fieldset style="border:0;padding:0;margin:12px 0 0">
+      <legend class="field-label">Save mode</legend>
+      <div class="row">
+        <label class="inline-label"><input type="radio" name="savemode" id="modeServer" value="server" checked /> Save to server folder</label>
+        <label class="inline-label"><input type="radio" name="savemode" id="modeBrowser" value="browser" /> Download in browser</label>
+      </div>
+      <p class="hint" style="margin:4px 0 0">Saving to the server folder skips the browser's Save As dialog.</p>
+    </fieldset>
+
+    <div id="serverSavePanel" class="grid auto" style="margin-top:12px">
+      <div>
+        <label class="field-label" for="outDir">Folder path (on the server)</label>
+        <input id="outDir" type="text" placeholder="Leave blank to use EXPORT_BASE" />
+      </div>
+      <div>
+        <label class="field-label" for="runLabel">Run label (optional)</label>
+        <input id="runLabel" type="text" placeholder="WeeklyBackup" />
+      </div>
+      <div>
+        <span class="field-label">Timestamped subfolder</span>
+        <label class="inline-label"><input id="timestamped" type="checkbox" checked /> Keep each run in its own folder</label>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <button id="btnTestFs" type="button">Test folder</button>
+      <button id="btnLoad" type="button">Load collections</button>
+      <button id="btnExport" type="button" disabled>Export selected</button>
+      <span id="msg" role="status" aria-live="polite" style="margin-left:auto"></span>
+    </div>
+    <div class="log" id="log" role="log" aria-label="Activity log"></div>
+  </section>
+
+  <section class="card" aria-labelledby="colHeading">
+    <h2 class="h" id="colHeading">Collections</h2>
+    <p class="hint" style="margin:0"><span class="badge native">Native</span> Outline builds the zip itself (needs export permission).
+      <span class="badge fallback">Fallback</span> The exporter fetches each page and builds the zip, using the folder layout above.</p>
+    <div class="table-wrap">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th style="width:28px"><input type="checkbox" id="checkAll" aria-label="Select all collections" /></th>
+            <th>Name</th>
+            <th style="width:120px">Method</th>
+            <th style="width:180px">Status</th>
+            <th style="width:220px">Action</th>
+          </tr>
+        </thead>
+        <tbody id="rows"><tr><td colspan="5" class="hint">Click <strong>Load collections</strong>.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="Results">
+    <button type="button" role="tab" id="tabDownloads" class="tab" aria-selected="true" aria-controls="paneDownloads">Downloads <span id="dlCount" class="pill">0</span></button>
+    <button type="button" role="tab" id="tabPreview" class="tab" aria-selected="false" aria-controls="panePreview" tabindex="-1">Preview</button>
+    <button type="button" role="tab" id="tabDocs" class="tab" aria-selected="false" aria-controls="paneDocs" tabindex="-1">Docs</button>
+    <button type="button" role="tab" id="tabProfile" class="tab" aria-selected="false" aria-controls="paneProfile" tabindex="-1">Profile</button>
+  </div>
+
+  <section id="paneDownloads" class="pane card" role="tabpanel" aria-labelledby="tabDownloads">
+    <div class="row">
+      <button id="btnRefreshDownloads" type="button">Refresh</button>
+      <span class="hint">Zips under the server folder, newest first. For full browsing, open them in <code>tools/Outline-Backup-Viewer.html</code>.</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Size</th><th>Created</th><th>Action</th></tr></thead>
+        <tbody id="dlRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="panePreview" class="pane card" role="tabpanel" aria-labelledby="tabPreview" hidden>
+    <div class="row">
+      <span id="previewLabel" class="hint">No zip selected. Choose <strong>Preview</strong> on the Downloads tab.</span>
+    </div>
+    <div class="preview">
+      <nav id="tree" class="tree" aria-label="Pages in zip"></nav>
+      <div id="viewer" class="viewer"><em class="hint">Choose a page on the left.</em></div>
+    </div>
+  </section>
+
+  <section id="paneDocs" class="pane card" role="tabpanel" aria-labelledby="tabDocs" hidden>
+    <div class="row">
+      <button id="btnLoadDocs" type="button">Refresh docs</button>
+      <span class="hint">Rendered from <code>/home</code>. Put a <code>public/docs/README.md</code> on the server to customize.</span>
+    </div>
+    <div id="docsBox" class="viewer doc" style="min-height:320px;margin-top:12px"></div>
+  </section>
+
+  <section id="paneProfile" class="pane card" role="tabpanel" aria-labelledby="tabProfile" hidden>
+    <div class="grid auto">
+      <div>
+        <label class="field-label" for="profileJson">Profile JSON</label>
+        <textarea id="profileJson" placeholder="{ ... }" style="min-height:180px"></textarea>
+      </div>
+      <div>
+        <span class="field-label">Actions</span>
+        <div class="row" style="margin-top:6px">
+          <button id="btnProfileBuild" type="button">Build from current settings</button>
+          <button id="btnProfileSave" type="button">Save profile</button>
+          <button id="btnProfileLoad" type="button">Load and apply profile</button>
+        </div>
+        <p class="hint">A profile stores the export options and selected collections. After applying one, click <strong>Load collections</strong>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

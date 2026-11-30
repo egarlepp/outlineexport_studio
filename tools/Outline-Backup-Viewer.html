@@ -1,0 +1,3179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outline Backup Viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{
+  --bg:#eceee9;
+  --surface:#ffffff;
+  --panel:#f6f7f4;
+  --hover:#e7eae4;
+  --ink:#1a2026;
+  --ink-2:#39434b;
+  --muted:#626e77;
+  --faint:#9aa39f;
+  --line:#d8dcd5;
+  --accent:#2a6857;
+  --accent-hover:#215547;
+  --accent-ink:#ffffff;
+  --accent-soft:#dbeae3;
+  --sel:#d5e7df;
+  --mark:#f4dc74;
+  --warn:#963a15;
+  --warn-soft:#f7e2d7;
+  --paper:#ffffff;
+  --shadow:0 1px 2px rgba(22,32,28,.05),0 6px 18px rgba(22,32,28,.07);
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1315;--surface:#1b2124;--panel:#151a1c;--hover:#20282b;--ink:#e2e7e4;--ink-2:#c1cac5;--muted:#8e9a95;--faint:#5f6a66;--line:#283034;--accent:#79c3ab;--accent-hover:#96d3bf;--accent-ink:#0c1713;--accent-soft:#1b322b;--sel:#1d3a32;--mark:#7a6517;--warn:#f09f7c;--warn-soft:#3a2319;--paper:#ffffff;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 22px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1315;--surface:#1b2124;--panel:#151a1c;--hover:#20282b;--ink:#e2e7e4;--ink-2:#c1cac5;--muted:#8e9a95;--faint:#5f6a66;--line:#283034;--accent:#79c3ab;--accent-hover:#96d3bf;--accent-ink:#0c1713;--accent-soft:#1b322b;--sel:#1d3a32;--mark:#7a6517;--warn:#f09f7c;--warn-soft:#3a2319;--paper:#ffffff;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 22px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.app{display:grid;grid-template-columns:clamp(270px,25vw,340px) minmax(0,1fr);height:100%}
+
+.sidebar{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+.side-head{display:grid;gap:12px;padding:16px 16px 10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:none;text-align:left;cursor:pointer;border-radius:8px}
+.brand-mark{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:var(--accent-ink)}
+.brand-text{display:grid;min-width:0}
+.brand-name{font-weight:600;font-size:15px;line-height:1.25}
+.brand-ver{margin-left:3px;padding:1px 5px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font:500 10.5px/1.4 var(--mono);vertical-align:2px;white-space:nowrap}
+.brand-sub{font:12px/1.35 var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:500 13px/1 var(--font);white-space:nowrap;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:disabled:hover{background:var(--surface)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn svg{flex:none}
+.reopen{justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:block;line-height:30px}
+.search{position:relative;display:block}
+.search svg{position:absolute;left:10px;top:50%;margin-top:-7px;color:var(--muted);pointer-events:none}
+.search input{width:100%;height:34px;padding:0 10px 0 32px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:14px var(--font)}
+.search input::placeholder{color:var(--faint)}
+.search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;padding:0 16px 4px}
+.label{font:600 11px/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{padding:5px 8px;border:0;background:var(--surface);color:var(--muted);font:500 12px/1 var(--font);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+
+.tree{flex:1;min-height:0;overflow:auto;padding:0 8px 16px;overscroll-behavior:contain}
+.coll{margin-top:2px}
+.row{display:flex;align-items:center;min-height:30px;padding-left:calc(var(--depth,0) * 16px);border-radius:6px}
+.row:hover{background:var(--hover)}
+.row.current{background:var(--sel)}
+.twisty{flex:none;display:grid;place-items:center;width:24px;height:28px;padding:0;border:0;border-radius:5px;background:none;color:var(--muted);cursor:pointer}
+.twisty svg{transition:transform .12s ease}
+.twisty[aria-expanded="true"] svg{transform:rotate(90deg)}
+span.twisty{cursor:default}
+.item{flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding:5px 8px 5px 0;border:0;border-radius:6px;background:none;color:var(--ink-2);text-align:left;cursor:pointer}
+.item .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.current .item{color:var(--ink);font-weight:500}
+.coll-row .item{color:var(--ink);font-weight:600}
+.glyph{flex:none;color:var(--accent)}
+.count{flex:none;font:12px/1 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.pill{flex:none;padding:4px 7px;border-radius:99px;background:var(--warn-soft);color:var(--warn);font:500 11px/1 var(--font)}
+.pill.ex{background:var(--accent-soft);color:var(--accent)}
+.coll-sub{padding:0 8px 4px 47px;font:11.5px/1.3 var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.docs{margin:0;padding:0;list-style:none}
+.tree-note{padding:12px 8px;color:var(--muted);font-size:13px}
+.results-head{padding:4px 8px 2px;font:12px var(--mono);color:var(--muted)}
+.res-coll{padding:14px 8px 6px;font:600 11px/1.2 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.res-sub{display:block;margin-top:3px;font:11px/1.3 var(--mono);letter-spacing:0;text-transform:none;font-weight:400}
+.res{display:block;width:100%;padding:7px 8px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}
+.res:hover{background:var(--hover)}
+.res.current{background:var(--sel)}
+.res-title{display:block;font-weight:500;line-height:1.3;color:var(--ink)}
+.res-snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font-size:12.5px;line-height:1.4;color:var(--muted)}
+mark{padding:0 1px;border-radius:2px;background:var(--mark);color:inherit}
+.side-foot{min-height:38px;padding:10px 16px;border-top:1px solid var(--line);font:12px/1.4 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+
+.reader{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.back{display:none}
+.crumbs{flex:1;display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden;font-size:13px;color:var(--muted);white-space:nowrap}
+.crumbs button{flex:0 1 auto;min-width:0;max-width:240px;padding:4px 6px;overflow:hidden;text-overflow:ellipsis;border:0;border-radius:5px;background:none;color:var(--muted);cursor:pointer}
+.crumbs button:hover{background:var(--hover);color:var(--ink)}
+.crumbs .sep{flex:none;color:var(--faint)}
+.crumbs .here{flex:0 1 auto;min-width:0;padding:4px 6px;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:500}
+.pager{flex:none;display:flex;gap:6px}
+.doc-tools{flex:none;display:flex;gap:6px}
+.app.editing .pager,.app.editing .doc-tools{display:none}
+.btn.armed{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.edit-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.edit-tools{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+.edit-tools button{min-width:32px;height:30px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink-2);font:500 13px/1 var(--font);cursor:pointer}
+.edit-tools button:hover{border-color:var(--line);background:var(--surface);color:var(--ink)}
+.edit-tools .tsep{width:1px;height:18px;margin:0 4px;background:var(--line)}
+.edit-state{margin-left:auto;color:var(--muted);font:12px var(--mono)}
+.edit-state.dirty{color:var(--warn)}
+.body{position:relative;flex:1;min-height:0;padding:16px}
+.sheet{display:block;width:100%;height:100%;border:1px solid var(--line);border-radius:10px;background:var(--paper);box-shadow:var(--shadow)}
+.overview{position:absolute;inset:16px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.loading{position:absolute;top:17px;left:27px;right:27px;height:2px;overflow:hidden;border-radius:2px}
+.loading::after{content:"";display:block;width:30%;height:100%;background:var(--accent);animation:slide 1s ease-in-out infinite}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+
+.ov{max-width:780px;margin:0 auto;padding:40px 32px 56px}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.ov h1{margin:10px 0 8px;font:600 28px/1.2 var(--font);letter-spacing:-.01em;text-wrap:balance;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;color:var(--muted);font-size:14px}
+.meta span+span::before{content:"\00b7";margin:0 8px;color:var(--faint)}
+.path{margin:10px 0 0;font:12px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.ov h2{margin:32px 0 8px;font:600 11px/1.2 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ov p{max-width:65ch}
+.toc ul{margin:0 0 0 11px;padding:0 0 0 12px;list-style:none;border-left:1px solid var(--line)}
+.toc>ul{margin:0;padding:0;border:0}
+.toc button{display:block;width:100%;padding:6px 8px;border:0;border-radius:6px;background:none;color:var(--ink);font-size:15px;line-height:1.35;text-align:left;cursor:pointer}
+.toc button:hover{background:var(--hover);color:var(--accent)}
+.lib{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.lib li{position:relative}
+.lib .lib-open{display:grid;gap:4px;width:100%;padding:12px 52px 12px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);text-align:left;cursor:pointer}
+.lib .lib-open:hover{border-color:var(--accent)}
+.lib .lib-x{position:absolute;top:10px;right:10px;display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border:1px solid transparent;border-radius:7px;background:none;color:var(--muted);font:500 12px var(--font);cursor:pointer}
+.lib .lib-x:hover{border-color:var(--line);background:var(--surface);color:var(--ink)}
+.lib .lib-x.armed{padding:0 10px;border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.lib .n{font-weight:600;font-size:15px;color:var(--ink);overflow-wrap:anywhere}
+.lib .s{font:12px/1.45 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.lib .bad .s{color:var(--warn)}
+.structure-line{margin:10px 0 0;color:var(--muted);font-size:13px}
+.ov kbd{padding:1px 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:var(--panel);font:12px var(--mono)}
+.org-help{max-width:65ch;margin:0;padding-left:20px}
+.org-help li{margin:5px 0}
+.org-bar{position:sticky;top:0;z-index:2;display:grid;gap:6px;margin-top:18px;padding:10px 0 6px;border-bottom:1px solid var(--line);background:var(--surface)}
+.org-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ov .org-bar .btn{margin-top:0}
+.org-actions .btn.primary{margin-left:auto}
+.org-view{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:24px;margin:0 -4px}
+.org-gap{align-self:stretch;width:1px;margin:4px 2px;background:var(--line)}
+.org-status{display:flex;align-items:center;gap:6px;margin-left:auto}
+.org-state{font:12px var(--mono);color:var(--muted)}
+.org-state.dirty{color:var(--warn)}
+.org-link{padding:2px 4px;border:0;border-radius:4px;background:none;color:var(--accent);font:500 12px var(--font);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.org-link:hover{color:var(--accent-hover)}
+.org-link:disabled{color:var(--faint);text-decoration:none;cursor:default}
+.org-pick{position:absolute;top:calc(100% + 6px);left:0;width:min(540px,100%);padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+.org-pick-label{display:block;margin-bottom:8px;font-weight:500;overflow-wrap:anywhere}
+.org-pick input{width:100%;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:14px var(--font)}
+.org-pick input::placeholder{color:var(--faint)}
+.org-pick input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.org-pick-list{max-height:min(46vh,360px);margin-top:8px;overflow:auto;overscroll-behavior:contain}
+.org-opt{display:grid;gap:1px;padding:6px 10px;border-radius:6px;cursor:pointer}
+.org-opt:hover{background:var(--hover)}
+.org-opt.active{background:var(--sel)}
+.org-opt-t{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.org-opt-sub{overflow:hidden;color:var(--muted);font-size:12px;white-space:nowrap;text-overflow:ellipsis}
+.org-pick-more{padding:8px 10px;color:var(--muted);font-size:13px}
+.org-list{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;margin-top:10px;padding:4px;border:1px solid var(--line);border-radius:8px;user-select:none;-webkit-user-select:none}
+.org-list:focus{outline:none}
+.org-list:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.org-row{--step:22px;display:flex;align-items:center;gap:2px;min-height:32px;padding:0 8px 0 calc(4px + var(--d) * var(--step));border-radius:6px;background-image:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px var(--step));background-size:calc(var(--d) * var(--step)) 100%;background-position:15px 0;background-repeat:no-repeat}
+.org-row:hover{background-color:var(--hover)}
+.org-row.sel{background-color:var(--sel)}
+.org-list:focus .org-row.focus{outline:1px solid var(--accent);outline-offset:-1px}
+.org-row{scroll-margin:100px 0 12px}
+.org-row.hid .org-t{color:var(--faint)}
+.org-row.sel.hid .org-t{color:var(--muted)}
+.org-row.drop-under{background-color:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+.org-row.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.org-fold{flex:none;display:grid;place-items:center;width:22px;height:26px;padding:0;border:0;border-radius:5px;background:none;color:var(--muted)}
+button.org-fold{cursor:pointer}
+button.org-fold:hover{background:var(--surface);color:var(--ink)}
+.org-fold svg{transition:transform .12s ease}
+.org-fold[aria-expanded="true"] svg{transform:rotate(90deg)}
+.org-count{flex:none;margin-left:8px;color:var(--muted);font:12px/1 var(--mono);font-variant-numeric:tabular-nums}
+.org-tag{flex:none;margin-left:8px;padding:2px 7px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font:500 11px/1.2 var(--font);vertical-align:1px}
+.org-eye,.org-tag{margin-left:auto}
+.org-tag+.org-eye{margin-left:4px}
+.org-row.hid .org-eye{visibility:visible}
+span.org-btn{opacity:.55;cursor:default}
+.org-btn{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:none;color:var(--muted);cursor:pointer;visibility:hidden}
+.org-row:hover .org-btn,.org-row.sel .org-btn{visibility:visible}
+.org-btn:hover:not(:disabled){background:var(--surface);color:var(--ink)}
+.org-btn:disabled{opacity:.3;cursor:default}
+.org-t{flex:0 1 auto;min-width:0;margin-left:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.org-row.sel .org-t{color:var(--ink);font-weight:500}
+.crumbs .hid-pill{margin-left:8px}
+.note{margin:18px 0 0;padding:12px 14px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:14px}
+.note.info{background:var(--accent-soft);color:var(--ink-2)}
+.ov .btn{margin-top:18px}
+.ov-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.ov .ov-actions .btn{margin-top:0}
+
+.drop{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--bg) 86%,transparent)}
+.drop-box{padding:28px 36px;border:2px dashed var(--accent);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);font-size:16px;font-weight:500;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:50;max-width:min(560px,calc(100% - 32px));padding:10px 14px;border-radius:8px;background:var(--ink);color:var(--bg);box-shadow:var(--shadow);font-size:13px;transform:translateX(-50%)}
+
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .app[data-view="doc"] .sidebar,.app[data-view="list"] .reader{display:none}
+  .sidebar{border-right:0}
+  .back{display:inline-flex}
+  .body{padding:0}
+  .sheet{border:0;border-radius:0;box-shadow:none}
+  .overview{inset:0;border:0;border-radius:0}
+  .loading{top:0;left:0;right:0}
+  .pager .txt{display:none}
+  .ov{padding:28px 16px 40px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-view="list">
+  <aside class="sidebar" aria-label="Collections">
+    <div class="side-head">
+      <button class="brand" id="brand" type="button" title="Show all collections">
+        <span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 13h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span>
+        <span class="brand-text"><span class="brand-name">Outline Backup Viewer <span class="brand-ver" title="Version 1.6.1">v1.6.1</span></span><span class="brand-sub" id="brandSub">Loading</span></span>
+      </button>
+      <div class="actions">
+        <button class="btn primary" id="openFolder" type="button"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.75h5a1.5 1.5 0 0 1 1.5 1.5v6.25a1.5 1.5 0 0 1-1.5 1.5H3.25a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Open folder</button>
+        <button class="btn" id="addZips" type="button">Add zips</button>
+      </div>
+      <button class="btn reopen" id="reopen" type="button" hidden></button>
+      <label class="search"><span class="sr">Search</span><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="search" type="search" placeholder="Search titles and text" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="list-head">
+      <span class="label" id="listLabel">Collections</span>
+      <div class="seg" id="sortSeg" role="group" aria-label="Document order">
+        <button type="button" id="sortOutline" aria-pressed="true">Outline order</button><button type="button" id="sortAz" aria-pressed="false">A&ndash;Z</button>
+      </div>
+    </div>
+    <nav class="tree" id="tree" aria-label="Collections and documents"></nav>
+    <div class="side-foot" id="status" role="status"></div>
+    <input type="file" id="pickFolder" webkitdirectory hidden>
+    <input type="file" id="pickZips" accept=".zip,application/zip,.json" multiple hidden>
+  </aside>
+  <main class="reader">
+    <div class="bar">
+      <button class="btn back" id="back" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Collections</button>
+      <nav class="crumbs" id="crumbs" aria-label="Location"></nav>
+      <div class="doc-tools" id="docTools" hidden>
+        <button class="btn" id="revertBtn" type="button" title="Go back to the page as it is in the zip" hidden><span class="txt">Revert</span></button>
+        <button class="btn" id="editBtn" type="button" title="Edit this page"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.8 2.7a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3L6 12.5l-3.2.8.8-3.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="m9.6 4 2.4 2.4" stroke="currentColor" stroke-width="1.4"/></svg><span class="txt">Edit</span></button>
+      </div>
+      <div class="pager">
+        <button class="btn" id="prev" type="button" title="Previous document (Up arrow)"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="txt">Previous</span></button>
+        <button class="btn" id="next" type="button" title="Next document (Down arrow)"><span class="txt">Next</span><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+    <div class="edit-bar" id="editBar" hidden>
+      <div class="edit-tools" role="toolbar" aria-label="Formatting">
+        <button type="button" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+        <button type="button" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+        <span class="tsep" aria-hidden="true"></span>
+        <button type="button" data-cmd="h2" title="Heading">H2</button>
+        <button type="button" data-cmd="h3" title="Subheading">H3</button>
+        <button type="button" data-cmd="p" title="Normal text">Text</button>
+        <span class="tsep" aria-hidden="true"></span>
+        <button type="button" data-cmd="ul" title="Bulleted list">&bull; List</button>
+        <button type="button" data-cmd="ol" title="Numbered list">1. List</button>
+        <button type="button" data-cmd="link" title="Link the selected text">Link</button>
+        <span class="tsep" aria-hidden="true"></span>
+        <button type="button" data-cmd="undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button type="button" data-cmd="redo" title="Redo (Ctrl+Y)">Redo</button>
+      </div>
+      <span class="edit-state" id="editState" role="status"></span>
+      <button class="btn" id="editCancel" type="button">Cancel</button>
+      <button class="btn primary" id="editSave" type="button" title="Save (Ctrl+S)">Save</button>
+    </div>
+    <div class="body">
+      <iframe class="sheet" id="frame" title="Document" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
+      <section class="overview" id="overview" hidden></section>
+      <div class="loading" id="loading" hidden></div>
+    </div>
+  </main>
+</div>
+<div class="drop" id="drop" hidden><div class="drop-box">Drop a folder or .zip files to open them</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+const VERSION = '1.6.1';
+const EXAMPLE_ZIP = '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';
+const MARKED_URLS = [
+  'https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js'
+];
+const DOC_CSS = 'body{font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:840px;margin:40px auto;padding:0 20px;color:#1a1a1a}h1,h2,h3{line-height:1.25}img{max-width:100%}pre{background:#f4f4f5;padding:12px;border-radius:6px;overflow:auto}code{background:#f4f4f5;padding:2px 4px;border-radius:4px}pre code{background:none;padding:0}table{border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px 10px}blockquote{border-left:4px solid #ddd;margin:0;padding:0 16px;color:#555}';
+const VIEWER_DOC_CSS = 'html.obv-editing body{outline:none;caret-color:#2a6857}mark.obv-hit{background:#fbe07a;color:inherit;border-radius:2px;padding:0 1px}html{scroll-padding-top:24px}a[data-obv-missing]{text-decoration-style:dotted}.obv-missing-img{display:inline-block;margin:4px 0;padding:10px 12px;border:1px dashed #c4c9c2;border-radius:6px;background:#f7f8f6;color:#5b6570;font:13px/1.4 system-ui,sans-serif}';
+const DOC_EXT = new Set(['html', 'htm', 'md', 'markdown']);
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', svg: 'image/svg+xml', pdf: 'application/pdf', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', txt: 'text/plain', csv: 'text/plain', log: 'text/plain', json: 'text/plain', css: 'text/css' };
+const OPEN_IN_TAB = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'pdf', 'mp4', 'webm', 'mp3', 'wav', 'ogg', 'txt', 'csv', 'log', 'json']);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ICON_CARET = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_X = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+const ICON_ZIP = '<svg class="glyph" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="1.5" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.5v1.5M8 4.5V6M8 7.5V9" stroke="currentColor" stroke-width="1.3"/><rect x="6.5" y="10" width="3" height="2.5" rx=".7" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+
+const $ = id => document.getElementById(id);
+const el = {
+  app: $('app'), brand: $('brand'), brandSub: $('brandSub'), openFolder: $('openFolder'), addZips: $('addZips'),
+  reopen: $('reopen'), search: $('search'), listLabel: $('listLabel'), sortSeg: $('sortSeg'), sortOutline: $('sortOutline'),
+  sortAz: $('sortAz'), tree: $('tree'), status: $('status'), pickFolder: $('pickFolder'), pickZips: $('pickZips'),
+  back: $('back'), crumbs: $('crumbs'), prev: $('prev'), next: $('next'), frame: $('frame'), overview: $('overview'),
+  loading: $('loading'), drop: $('drop'), toast: $('toast'), docTools: $('docTools'), editBtn: $('editBtn'), revertBtn: $('revertBtn'),
+  editBar: $('editBar'), editState: $('editState'), editCancel: $('editCancel'), editSave: $('editSave')
+};
+
+const store = {
+  get(key, fallback) { try { const v = localStorage.getItem('obv.' + key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
+  set(key, value) { try { localStorage.setItem('obv.' + key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ } },
+  del(key) { try { localStorage.removeItem('obv.' + key); } catch (e) { /* storage unavailable */ } }
+};
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const parser = new DOMParser();
+// Inside another page (such as a hosted preview) folder pickers, downloads and pop-ups are blocked.
+const embedded = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const canPickDir = typeof window.showDirectoryPicker === 'function' && !embedded;
+
+const state = {
+  sources: [], docs: new Map(), label: '', example: false, skipped: 0, loading: false,
+  loadToken: 0, renderToken: 0, nextSrc: 0, current: null,
+  query: '', terms: [], results: [], flat: [],
+  sort: store.get('sort', 'outline') === 'az' ? 'az' : 'outline',
+  openColls: new Set(store.get('openColls', [])), openDocs: new Set(),
+  urls: [], pendingHit: false, lastHandle: null, rootHandle: null, waiting: [], libraryView: false, removedHere: 0,
+  edit: null, shownId: '', loadingId: '',
+  orgSrc: null, orgAnchor: 0, orgFocus: 0, orgShown: [], orgPick: null, orgDragging: false
+};
+
+// ---------- small helpers ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const dirname = p => { const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); };
+const basename = p => p.slice(p.lastIndexOf('/') + 1);
+const stripExt = n => { const i = n.lastIndexOf('.'); return i <= 0 ? n : n.slice(0, i); };
+const extOf = p => { const b = basename(p); const i = b.lastIndexOf('.'); return i < 0 ? '' : b.slice(i + 1).toLowerCase(); };
+const inAttachments = p => ('/' + p).includes('/_attachments/');
+const skipDir = n => n === '_attachments' || n === 'node_modules' || n.startsWith('.') || n.startsWith('$') || n === 'System Volume Information';
+const decodeSafe = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+const alnum = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : (many || one + 's'));
+const prettify = name => name.replace(/---/g, ' - ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim() || name;
+
+function formatBytes(n) {
+  if (n < 1024) return n + ' B';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let i = -1;
+  do { n /= 1024; i++; } while (n >= 1024 && i < units.length - 1);
+  return (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + ' ' + units[i];
+}
+function formatDate(ms) {
+  const d = new Date(ms);
+  if (isNaN(d)) return '';
+  const p = n => String(n).padStart(2, '0');
+  return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ', ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function runInfo(path) {
+  const segs = path.split('/').slice(0, -1).reverse();
+  for (const seg of segs) {
+    const m = seg.match(/^(\d{4})(\d{2})(\d{2})-?(\d{2})(\d{2})\d*(?:_(.+))?$/);
+    if (!m) continue;
+    const month = +m[2], day = +m[3];
+    if (month < 1 || month > 12 || day < 1 || day > 31) continue;
+    return { when: day + ' ' + MONTHS[month - 1] + ' ' + m[1] + ', ' + m[4] + ':' + m[5], label: m[6] || '' };
+  }
+  return null;
+}
+function resolvePath(baseDir, raw) {
+  let p = decodeSafe(raw.split('#')[0].split('?')[0]).replace(/\\/g, '/');
+  if (!p) return '';
+  const parts = p.startsWith('/') ? [] : (baseDir ? baseDir.split('/') : []);
+  for (const seg of p.split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') parts.pop(); else parts.push(seg);
+  }
+  return parts.join('/');
+}
+
+let toastTimer = 0;
+function toast(message) {
+  el.toast.textContent = message;
+  el.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.toast.hidden = true; }, 4500);
+}
+
+// ---------- zip reading (central directory + native deflate) ----------
+const u16 = (v, o) => v.getUint16(o, true);
+const u32 = (v, o) => v.getUint32(o, true);
+const u64 = (v, o) => Number(v.getBigUint64(o, true));
+class ZipError extends Error {}
+
+async function readZipIndex(file) {
+  const size = file.size;
+  if (size < 22) throw new ZipError('not-zip');
+  const tailLen = Math.min(size, 22 + 0xffff);
+  const tail = new DataView(await file.slice(size - tailLen).arrayBuffer());
+  let at = -1;
+  for (let i = tailLen - 22; i >= 0; i--) { if (u32(tail, i) === 0x06054b50) { at = i; break; } }
+  if (at < 0) throw new ZipError('not-zip');
+  let count = u16(tail, at + 10), cdSize = u32(tail, at + 12), cdOffset = u32(tail, at + 16);
+  if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+    const loc = at - 20;
+    if (loc >= 0 && u32(tail, loc) === 0x07064b50) {
+      const z64At = u64(tail, loc + 8);
+      const z = new DataView(await file.slice(z64At, z64At + 56).arrayBuffer());
+      if (z.byteLength < 56 || u32(z, 0) !== 0x06064b50) throw new ZipError('damaged');
+      count = u64(z, 32); cdSize = u64(z, 40); cdOffset = u64(z, 48);
+    }
+  }
+  if (cdOffset + cdSize > size) throw new ZipError('damaged');
+  const cd = new DataView(await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer());
+  const decoder = new TextDecoder();
+  const entries = [];
+  let p = 0;
+  while (p + 46 <= cd.byteLength && u32(cd, p) === 0x02014b50) {
+    const flags = u16(cd, p + 8), method = u16(cd, p + 10);
+    let csize = u32(cd, p + 20), usize = u32(cd, p + 24);
+    const nameLen = u16(cd, p + 28), extraLen = u16(cd, p + 30), commentLen = u16(cd, p + 32);
+    let offset = u32(cd, p + 42);
+    const name = decoder.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLen)).replace(/\\/g, '/');
+    for (let x = p + 46 + nameLen, end = x + extraLen; x + 4 <= end;) {
+      const id = u16(cd, x), len = u16(cd, x + 2);
+      if (id === 1) {
+        let q = x + 4;
+        const stop = x + 4 + len;
+        if (usize === 0xffffffff && q + 8 <= stop) { usize = u64(cd, q); q += 8; }
+        if (csize === 0xffffffff && q + 8 <= stop) { csize = u64(cd, q); q += 8; }
+        if (offset === 0xffffffff && q + 8 <= stop) { offset = u64(cd, q); q += 8; }
+      }
+      x += 4 + len;
+    }
+    if (!name.endsWith('/')) entries.push({ name, flags, method, csize, usize, offset, crc: u32(cd, p + 16) });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  if (!entries.length && count > 0) throw new ZipError('damaged');
+  return entries;
+}
+
+async function entryData(file, entry) {
+  const head = new DataView(await file.slice(entry.offset, entry.offset + 30).arrayBuffer());
+  if (head.byteLength < 30 || u32(head, 0) !== 0x04034b50) throw new ZipError('damaged');
+  const start = entry.offset + 30 + u16(head, 26) + u16(head, 28);
+  return file.slice(start, start + entry.csize);
+}
+async function readEntry(file, entry) {
+  if (entry.flags & 1) throw new ZipError('encrypted');
+  const raw = await entryData(file, entry);
+  if (entry.method === 0) return raw;
+  if (entry.method === 8) return new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+  throw new ZipError('method-' + entry.method);
+}
+
+function zipErrorText(err) {
+  const code = (err && err.message) || '';
+  if (err && err.name === 'NotReadableError') return 'The file changed or moved after it was opened. Open the folder again.';
+  if (err && err.name === 'NotFoundError') return 'The file is no longer there. Open the folder again.';
+  if (code === 'not-zip') return "This file isn't a readable zip. It may be incomplete or damaged.";
+  if (code === 'damaged') return 'The zip is damaged, so its list of files is incomplete.';
+  if (code === 'encrypted') return "Password-protected zips can't be opened here.";
+  if (code.startsWith('method-')) return "The zip uses a compression method this viewer can't read (method " + code.slice(7) + ').';
+  return 'The zip could not be read (' + (code || String(err)) + ').';
+}
+
+// ---------- understanding the zip's documents ----------
+function htmlInfo(html) {
+  const doc = parser.parseFromString(html, 'text/html');
+  let title = (doc.title || '').trim();
+  const h1 = doc.body && doc.body.querySelector('h1');
+  if (!title && h1) title = h1.textContent.trim();
+  if (h1 && h1.textContent.trim() === title) h1.remove();
+  doc.querySelectorAll('script,style,noscript,template').forEach(n => n.remove());
+  const text = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim();
+  return { title, text };
+}
+function unquote(v) {
+  v = v.trim();
+  if (v.length > 1 && v[0] === '"' && v[v.length - 1] === '"') { try { return JSON.parse(v); } catch (e) { return v.slice(1, -1); } }
+  if (v.length > 1 && v[0] === "'" && v[v.length - 1] === "'") return v.slice(1, -1).replace(/''/g, "'");
+  return v;
+}
+const FRONT_MATTER = /^﻿?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+function mdInfo(md) {
+  let title = '';
+  let body = md;
+  const fm = md.match(FRONT_MATTER);
+  let outlineId = '';
+  if (fm) {
+    body = md.slice(fm[0].length);
+    const t = fm[1].match(/^title:[ \t]*(.*)$/m);
+    if (t) title = unquote(t[1]);
+    const id = fm[1].match(/^id:[ \t]*(\S+)/m);
+    if (id) outlineId = unquote(id[1]);
+  }
+  const heading = body.match(/^\s*#[ \t]+(.+?)[ \t#]*(?:\r?\n|$)/);
+  if (!title && heading) title = heading[1].trim();
+  if (heading && heading[1].trim() === title) body = body.slice(heading[0].length);
+  const text = body
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#>*_`~|]+/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return { title, text, outlineId };
+}
+
+async function indexSource(src, token) {
+  const seen = new Map();
+  let order = 0;
+  for (const entry of src.entries) {
+    if (!src.byPath.has(entry.name)) src.byPath.set(entry.name, entry);
+    if (basename(entry.name) === '_structure.json' && !inAttachments(entry.name)) {
+      try { src.embedded = JSON.parse(await (await readEntry(src.file, entry)).text()); } catch (e) { /* ignore a damaged structure file */ }
+      continue;
+    }
+    if (inAttachments(entry.name)) { src.attachments++; continue; }
+    const ext = extOf(entry.name);
+    if (!DOC_EXT.has(ext)) continue;
+    const n = (seen.get(entry.name) || 0) + 1;
+    seen.set(entry.name, n);
+    const doc = {
+      id: src.path + '::' + entry.name + (n > 1 ? '::' + n : ''), src, entry, path: entry.name,
+      kind: ext === 'md' || ext === 'markdown' ? 'md' : 'html',
+      title: '', text: '', hay: '', slugKey: '', outlineId: '', order: order++, parent: null, children: [], error: ''
+    };
+    try {
+      const raw = await (await readEntry(src.file, entry)).text();
+      const info = doc.kind === 'md' ? mdInfo(raw) : htmlInfo(raw);
+      doc.title = info.title;
+      doc.text = info.text;
+      doc.outlineId = info.outlineId || '';
+    } catch (err) {
+      doc.error = zipErrorText(err);
+    }
+    if (!doc.title) doc.title = prettify(stripExt(basename(entry.name)));
+    doc.origTitle = doc.title;
+    doc.origText = doc.text;
+    doc.edit = null;
+    doc.hay = (doc.title + ' ' + doc.text).toLowerCase();
+    src.docs.push(doc);
+    src.docByEntry.set(entry, doc);
+    if (token !== state.loadToken) return;
+  }
+}
+
+// Page structure, most specific first: unsaved edits, a saved structure (see chooseSaved), the
+// _structure.json the exporter writes into the zip, then the zip's folder layout.
+function buildTree(src) {
+  src.docs.forEach((d, i) => { d.index = i; setEdit(d, null); });
+  let layout = null;
+  src.baseFrom = '';
+  for (const [from, file] of [['saved', src.sidecar], ['export', src.embedded]]) {
+    layout = file ? structureLayout(src, file) : null;
+    if (layout) { src.baseFrom = from; break; }
+  }
+  if (layout && layout.edits) layout.edits.forEach((edit, i) => setEdit(src.docs[i], edit));
+  applyLayout(src, layout || { parents: folderParents(src) });
+  rememberBase(src);
+  const draft = readDraft(src);
+  src.draftTime = draft ? draft.t : 0;
+  // A structure saved after these unsaved changes were made (in another browser, say) wins.
+  if (draft && draft.t && src.baseFrom === 'saved' && src.savedTime > draft.t) store.del(oldKey('draft', src));
+  else if (draft) applyArrangement(src, draft);
+  markChanged(src, false);
+}
+// Edited pages show their edited title and text everywhere, including search.
+function setEdit(d, edit) {
+  d.edit = edit || null;
+  if (d.edit) {
+    const info = htmlInfo(d.edit.html);
+    d.title = d.edit.title || info.title || d.origTitle;
+    d.text = info.text;
+  } else {
+    d.title = d.origTitle;
+    d.text = d.origText;
+  }
+  d.hay = (d.title + ' ' + d.text).toLowerCase();
+  d.slugKey = '';
+}
+// Keyed by the zip's name and size, so they're found whichever folder was opened to reach the zip.
+const zipKey = src => src.zipName.toLowerCase() + '|' + src.size;
+const oldKey = (kind, src) => kind + ':' + src.path + '|' + src.size;
+function draftKey(src) { return 'draft:' + zipKey(src); }
+function readDraft(src) {
+  const n = src.docs.length;
+  const raw = store.get(draftKey(src), null) || store.get(oldKey('draft', src), null);
+  // Drafts from before pages could be moved or hidden hold only depths, in the zip's order.
+  if (Array.isArray(raw)) return raw.length === n ? { seq: src.docs.map(d => d.index), depths: raw, hidden: [], t: 0 } : null;
+  if (!raw || raw.v !== 2 || !Array.isArray(raw.seq) || !Array.isArray(raw.depths) || raw.seq.length !== n || raw.depths.length !== n) return null;
+  if (new Set(raw.seq.filter(i => Number.isInteger(i) && i >= 0 && i < n)).size !== n) return null;
+  return { seq: raw.seq, depths: raw.depths, hidden: Array.isArray(raw.hidden) ? raw.hidden.filter(i => Number.isInteger(i) && i >= 0 && i < n) : [], t: Number.isFinite(raw.t) ? raw.t : 0 };
+}
+
+// Original exporter zips put each document in its own folder (Folder/Folder.html); Outline's own
+// export nests sub-pages as Page.md plus Page/Child.md. Both are handled here.
+function folderParents(src) {
+  const byKey = new Map();
+  const keys = src.docs.map(d => {
+    const dir = dirname(d.path);
+    const base = stripExt(basename(d.path));
+    const key = dir.includes('/') && basename(dir) === base ? dir : (dir ? dir + '/' + base : base);
+    if (!byKey.has(key)) byKey.set(key, d.index);
+    return key;
+  });
+  return keys.map((key, i) => {
+    for (let p = dirname(key); p; p = dirname(p)) {
+      const n = byKey.get(p);
+      if (n !== undefined && n !== i) return n;
+    }
+    return -1;
+  });
+}
+
+// Maps a structure file's documents onto this zip's documents by path, then by title, in order,
+// so duplicate titles land on the right files. A page's parent must be listed before it, as in
+// Outline's sidebar, and the list's order becomes the pages' order.
+function structureLayout(src, file) {
+  const list = file && Array.isArray(file.documents) ? file.documents : null;
+  if (!list || !list.length) return null;
+  const taken = new Set();
+  const byPath = new Map(), byTitle = new Map();
+  const add = (map, key, i) => { if (!map.has(key)) map.set(key, []); map.get(key).push(i); };
+  src.docs.forEach((d, i) => { add(byPath, d.path, i); add(byTitle, d.origTitle, i); });
+  const claim = (map, key) => {
+    const queue = map.get(key);
+    while (queue && queue.length) { const i = queue.shift(); if (!taken.has(i)) { taken.add(i); return i; } }
+    return -1;
+  };
+  const items = list.map(item => (item && typeof item === 'object' ? item : null));
+  const at = items.map(item => (item ? claim(byPath, String(item.path || '')) : -1));
+  items.forEach((item, k) => { if (item && at[k] < 0) at[k] = claim(byTitle, String(item.title || '')); });
+  if (!taken.size) return null;
+  const byId = new Map();
+  items.forEach((item, k) => {
+    if (at[k] < 0 || item.id == null) return;
+    byId.set(String(item.id), k);
+    if (!src.docs[at[k]].outlineId) src.docs[at[k]].outlineId = String(item.id);
+  });
+  const parents = src.docs.map(() => -1);
+  const order = src.docs.map((d, i) => list.length + i);
+  const hidden = new Set();
+  const edits = new Map();
+  items.forEach((item, k) => {
+    const i = at[k];
+    if (i < 0) return;
+    order[i] = k;
+    if (item.hidden === true) hidden.add(i);
+    const e = item.edit;
+    if (e && typeof e === 'object' && typeof e.html === 'string') edits.set(i, { title: String(e.title || ''), html: e.html, editedAt: String(e.editedAt || '') });
+    const pk = item.parentId == null ? undefined : byId.get(String(item.parentId));
+    if (pk !== undefined && pk < k) parents[i] = at[pk];
+  });
+  return { parents, order, hidden, edits };
+}
+
+function applyLayout(src, layout) {
+  const { parents, order, hidden } = layout;
+  src.roots = [];
+  src.docs.forEach((d, i) => { d.parent = null; d.children = []; d.order = order ? order[i] : i; d.hidden = !!(hidden && hidden.has(i)); });
+  src.docs.forEach((d, i) => {
+    const p = parents[i];
+    d.parent = p >= 0 && p !== i ? src.docs[p] : null;
+    (d.parent ? d.parent.children : src.roots).push(d);
+  });
+  sortTree(src);
+  let shown = 0;
+  eachDoc(src, () => { shown++; });
+  src.shown = shown;
+}
+
+// An arrangement is how the organizer sees a collection: page indexes in Outline order (seq), a
+// depth for each, and the pages hidden from the viewer.
+function arrangementOf(src) {
+  const seq = [], depths = [];
+  const walk = (list, depth) => list.slice().sort((a, b) => a.order - b.order).forEach(d => {
+    seq.push(d.index);
+    depths.push(depth);
+    walk(d.children, depth + 1);
+  });
+  walk(src.roots, 0);
+  return { seq, depths, hidden: new Set(src.docs.filter(d => d.hidden).map(d => d.index)) };
+}
+function applyArrangement(src, arr) {
+  const at = depthsToParents(normalizeDepths(arr.depths));
+  const parents = src.docs.map(() => -1), order = src.docs.map(() => 0);
+  arr.seq.forEach((i, p) => { order[i] = p; parents[i] = at[p] >= 0 ? arr.seq[at[p]] : -1; });
+  applyLayout(src, { parents, order, hidden: new Set(arr.hidden) });
+}
+const arrangementKey = arr => arr.seq.join() + '|' + arr.depths.join() + '|' + Array.from(arr.hidden).sort((a, b) => a - b).join();
+function rememberBase(src) {
+  src.baseArr = arrangementOf(src);
+  src.baseKey = arrangementKey(src.baseArr);
+}
+// Changes are kept in this browser until they're saved, discarded, or undone. `touched` marks a
+// new change, which dates the draft.
+function markChanged(src, touched) {
+  const arr = arrangementOf(src);
+  src.dirty = arrangementKey(arr) !== src.baseKey;
+  src.structureFrom = src.dirty ? 'draft' : src.baseFrom;
+  if (touched) src.draftTime = Date.now();
+  if (src.dirty) store.set(draftKey(src), { v: 2, t: src.draftTime || undefined, seq: arr.seq, depths: arr.depths, hidden: Array.from(arr.hidden) });
+  else store.del(draftKey(src));
+  store.del(oldKey('draft', src));
+}
+function normalizeDepths(depths) {
+  let prev = -1;
+  return depths.map(v => (prev = Math.max(0, Math.min(Number.isInteger(v) ? v : 0, prev + 1))));
+}
+function depthsToParents(depths) {
+  const path = [];
+  return depths.map((depth, i) => {
+    path.length = Math.min(path.length, depth);
+    const parent = depth > 0 && path.length ? path[path.length - 1] : -1;
+    path.push(i);
+    return parent;
+  });
+}
+
+// Suggests nesting from titles alone: a run like "Onboarding - Week 1" goes under an earlier
+// page whose title contains "Onboarding" (or whose initials match a prefix like "OG"), and every
+// page between them comes along, because sub-pages always follow their parent in Outline order.
+const titleWords = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+function titlePrefix(title) { const m = title.match(/^(.+?)\s+[-–—:]\s+\S/); return m ? m[1].trim() : ''; }
+function containsRun(hay, needle) {
+  outer: for (let i = 0; i + needle.length <= hay.length; i++) {
+    for (let j = 0; j < needle.length; j++) if (hay[i + j] !== needle[j]) continue outer;
+    return true;
+  }
+  return false;
+}
+function suggestDepths(docs) {
+  const info = docs.map(d => {
+    const prefix = titlePrefix(d.title);
+    const words = titleWords(d.title);
+    return { words, initials: words.map(w => w[0]).join(''), prefix: titleWords(prefix), acronym: /^[A-Z0-9]{2,6}$/.test(prefix) ? prefix.toLowerCase() : '' };
+  });
+  const spanEnd = docs.map(() => -1);
+  for (let i = 1; i < docs.length; i++) {
+    const c = info[i];
+    if (!c.prefix.length || (c.prefix.join('').length < 3 && !c.acronym)) continue;
+    for (let j = i - 1; j >= Math.max(0, i - 30); j--) {
+      const p = info[j];
+      if (p.prefix.join(' ') === c.prefix.join(' ')) continue;
+      if (containsRun(p.words, c.prefix) || (c.acronym && p.initials === c.acronym)) { spanEnd[j] = Math.max(spanEnd[j], i); break; }
+    }
+  }
+  const open = [];
+  return docs.map((d, i) => {
+    while (open.length && open[open.length - 1] < i) open.pop();
+    const depth = open.length;
+    if (spanEnd[i] > i) {
+      for (let k = 0; k < open.length; k++) open[k] = Math.max(open[k], spanEnd[i]);
+      open.push(spanEnd[i]);
+    }
+    return depth;
+  });
+}
+function sortTree(src) {
+  const cmp = state.sort === 'az'
+    ? (a, b) => collator.compare(a.title, b.title) || a.order - b.order
+    : (a, b) => a.order - b.order;
+  const walk = list => { list.sort(cmp); list.forEach(d => walk(d.children)); };
+  walk(src.roots);
+}
+// Walks the pages the viewer shows: hidden pages and their sub-pages are left out.
+function eachDoc(src, fn) {
+  const walk = list => list.forEach(d => { if (!d.hidden) { fn(d); walk(d.children); } });
+  walk(src.roots);
+}
+const shownDocs = list => list.filter(d => !d.hidden);
+function isHidden(d) {
+  for (let p = d; p; p = p.parent) if (p.hidden) return true;
+  return false;
+}
+
+// ---------- loading sources ----------
+function filterExtractedCopies(items) {
+  const zips = new Set(items.map(i => i.path.toLowerCase()));
+  return items.filter(item => {
+    const segs = item.path.split('/');
+    for (let k = 0; k < segs.length - 1; k++) {
+      if (skipDir(segs[k])) return false;
+      if (zips.has((segs.slice(0, k + 1).join('/') + '.zip').toLowerCase())) return false;
+    }
+    return true;
+  });
+}
+
+// Saved page structures are named "<zip name>.structure.json", but browsers and Windows rename
+// copies to "<zip name>.structure (1).json" or "<zip name>.structure - Copy.json".
+const isStructureFile = path => /structure[^/]*\.json$/i.test(basename(path)) && basename(path).toLowerCase() !== '_structure.json';
+const isLoadable = path => /\.zip$/i.test(path) || isStructureFile(path);
+const structureNameKey = path => alnum(basename(path).replace(/\.json$/i, '').replace(/(\s*-\s*copy)?\s*\(\d+\)$|\s*-\s*copy$/i, '').replace(/\.structure$/i, '').replace(/\.zip$/i, ''));
+
+async function readStructures(items) {
+  const out = [];
+  for (const item of items) {
+    try {
+      const file = await item.getFile();
+      if (file.size > 20e6) continue;
+      const json = JSON.parse(await file.text());
+      if (!json || !Array.isArray(json.documents)) continue;
+      out.push({ path: item.path, dir: dirname(item.path), nameKey: structureNameKey(item.path), json, time: Date.parse(json.savedAt || '') || file.lastModified || 0, handle: item.fileHandle || null });
+    } catch (e) { /* not a structure file */ }
+  }
+  return out;
+}
+// A saved structure can sit next to the zip or anywhere else in the opened folder, under a renamed
+// copy's name, in a file chosen with Load structure file, or only in this browser. The newest one
+// that belongs to this zip wins. Files record the zip they were saved for; older ones are matched
+// by name, then by the pages they list.
+async function chooseSaved(src, structures, dir) {
+  const key = alnum(stripExt(src.zipName));
+  const paths = new Set(src.docs.map(d => d.path));
+  const titles = new Set(src.docs.map(d => d.origTitle));
+  const found = [];
+  for (const s of structures) {
+    const f = s.json;
+    const zip = f.zip && typeof f.zip === 'object' ? f.zip : null;
+    const docs = f.documents.filter(x => x && typeof x === 'object');
+    const hits = docs.filter(x => paths.has(String(x.path || '')) || titles.has(String(x.title || ''))).length;
+    const share = docs.length ? hits / docs.length : 0;
+    const named = s.nameKey === key || (!!f.collection && alnum(String(f.collection.name || '')) === key);
+    let rank = 0;
+    // Saved for this zip; or for an earlier copy of it (same name, different size) whose pages still match.
+    if (zip) rank = alnum(stripExt(String(zip.name || ''))) !== key ? 0 : Number(zip.size) === src.size ? 3 : share >= 0.6 ? 2 : 0;
+    else if (named && (s.dir === dir || share >= 0.6)) rank = 2;
+    else if (share >= 0.9 && hits >= src.docs.length * 0.8) rank = 1;
+    if (rank) found.push({ rank, time: s.time, json: f, from: { kind: 'file', path: s.path, sameDir: s.dir === dir }, handle: s.handle });
+  }
+  const linked = await idbGet('structure:' + zipKey(src));
+  if (linked && typeof linked.getFile === 'function') {
+    src.structureHandle = linked;
+    if (await allowed(linked, false)) {
+      try {
+        const file = await linked.getFile();
+        const json = JSON.parse(await file.text());
+        if (json && Array.isArray(json.documents)) found.push({ rank: 3, time: Date.parse(json.savedAt || '') || file.lastModified || 0, json, from: { kind: 'linked', path: linked.name }, handle: linked });
+      } catch (e) { /* moved or deleted; the browser's copy still has it */ }
+    }
+  }
+  const copy = await readBrowserCopy(src);
+  if (copy) found.push({ rank: 3, time: copy.time, json: copy.json, from: { kind: 'browser' } });
+  const sure = found.filter(c => c.rank >= 2);
+  let pick = (sure.length ? sure : found).sort((a, b) => b.time - a.time)[0] || null;
+  // One save can be found both as a file and as the browser's copy; name the file.
+  if (pick && pick.from.kind === 'browser' && pick.json.savedAt) pick = found.find(c => c.from.kind !== 'browser' && c.json.savedAt === pick.json.savedAt) || pick;
+  src.sidecar = pick ? pick.json : null;
+  src.savedFrom = pick ? pick.from : null;
+  src.savedTime = pick ? pick.time : 0;
+  if (pick && pick.handle) src.structureHandle = pick.handle;
+}
+async function readBrowserCopy(src) {
+  const copy = await idbGet('saved:' + zipKey(src));
+  if (copy && copy.json && Array.isArray(copy.json.documents)) return copy;
+  const old = store.get('saved:' + zipKey(src), null);
+  return old && Array.isArray(old.documents) ? { json: old, time: Date.parse(old.savedAt || '') || 0 } : null;
+}
+async function writeBrowserCopy(src, json, time) {
+  store.del('saved:' + zipKey(src));
+  await idbSet('saved:' + zipKey(src), { json, time });
+}
+
+async function loadItems(items, opts) {
+  const { label = '', example = false, append = false, root = null, library = false } = opts || {};
+  if (state.edit) stopEdit();
+  const token = ++state.loadToken;
+  if (!append) {
+    state.removedHere = 0;
+    state.libraryView = library;
+    state.sources = [];
+    state.docs.clear();
+    state.openDocs.clear();
+    state.skipped = 0;
+    state.example = example;
+    state.current = null;
+    state.query = ''; state.terms = []; state.results = [];
+    state.rootHandle = root;
+    el.search.value = '';
+  }
+  if (label) state.label = label;
+  el.brandSub.textContent = state.label;
+  const kept = filterExtractedCopies(items);
+  const list = kept.filter(i => /\.zip$/i.test(i.path)).sort((a, b) => collator.compare(a.path, b.path));
+  el.status.textContent = 'Reading ' + plural(list.length, 'zip file') + '…';
+  state.loading = true;
+  renderSidebar();
+  if (!append) showOverview('<div class="ov"><div class="eyebrow">Opening</div><h1>' + esc(state.label) + '</h1><p class="meta">Reading ' + plural(list.length, 'zip file') + '&hellip;</p></div>');
+  const structures = await readStructures(kept.filter(i => isStructureFile(i.path)));
+  if (token !== state.loadToken) return;
+  const taken = new Set(state.sources.map(s => s.path));
+  const removed = removedKeys();
+  const added = [];
+  for (let i = 0; i < list.length; i++) {
+    if (token !== state.loadToken) return;
+    el.status.textContent = 'Reading zip ' + (i + 1) + ' of ' + list.length + '…';
+    let path = list[i].path;
+    for (let n = 2; taken.has(path); n++) path = list[i].path.replace(/(\.zip)?$/i, ' (' + n + ')$1');
+    taken.add(path);
+    const src = {
+      id: 's' + (++state.nextSrc), path, name: stripExt(basename(path)), zipName: basename(list[i].path), example,
+      dir: list[i].dir || null, fileHandle: list[i].fileHandle || null, added: !!list[i].added, file: null, size: 0, modified: 0, entries: [], byPath: new Map(), docByEntry: new Map(),
+      docs: [], roots: [], shown: 0, attachments: 0, error: '', sidecar: null, savedFrom: null, savedTime: 0, structureHandle: null, embedded: null, structureFrom: '', dirty: false
+    };
+    try {
+      src.file = await list[i].getFile();
+      src.size = src.file.size;
+      src.modified = src.file.lastModified || 0;
+      if (!example && removed.has(zipKey(src))) { state.removedHere++; continue; }
+      src.entries = await readZipIndex(src.file);
+      await indexSource(src, token);
+      if (token !== state.loadToken) return;
+      await chooseSaved(src, structures, dirname(list[i].path));
+      buildTree(src);
+    } catch (err) {
+      src.error = zipErrorText(err);
+    }
+    if (token !== state.loadToken) return;
+    if (!src.error && !src.docs.length) { state.skipped++; continue; }
+    state.sources.push(src);
+    added.push(src);
+    src.docs.forEach(d => state.docs.set(d.id, d));
+    state.sources.sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.path, b.path));
+    renderSidebar();
+  }
+  state.loading = false;
+  updateStatus();
+  updateReopen();
+  renderSidebar();
+  if (example) {
+    const first = state.sources[0] && state.sources[0].roots[0];
+    if (first) { state.openDocs.add(first.id); openDoc(first.id); }
+    return;
+  }
+  if (append) {
+    if (added.length) openCollection(added[0].id);
+    else toast('None of those zip files contained documents.');
+    return;
+  }
+  const last = store.get('lastDoc', '');
+  const ok = state.sources.filter(s => !s.error);
+  if (last && state.docs.has(last) && !isHidden(state.docs.get(last))) openDoc(last);
+  else if (state.sources.length === 1 && ok.length === 1) openCollection(ok[0].id);
+  else openLibrary();
+}
+
+async function loadExample() {
+  const bin = atob(EXAMPLE_ZIP);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const file = new File([bytes], 'Example collection.zip', { type: 'application/zip' });
+  await loadItems([{ path: 'Example collection.zip', getFile: async () => file }], { label: 'Example', example: true });
+}
+
+let walkCount = 0;
+async function walkHandle(dir, prefix, out) {
+  const subdirs = [];
+  const files = new Set();
+  if (++walkCount % 25 === 0) el.status.textContent = 'Looking for zip files… ' + plural(walkCount, 'folder') + ' checked, ' + plural(out.filter(i => /\.zip$/i.test(i.path)).length, 'zip') + ' found';
+  for await (const h of dir.values()) {
+    if (h.kind === 'file') {
+      files.add(h.name.toLowerCase());
+      if (isLoadable(h.name)) out.push({ path: prefix + h.name, getFile: () => h.getFile(), dir, fileHandle: h });
+    } else if (!skipDir(h.name)) {
+      subdirs.push(h);
+    }
+  }
+  for (const s of subdirs) {
+    if (files.has((s.name + '.zip').toLowerCase())) continue;
+    await walkHandle(s, prefix + s.name + '/', out);
+  }
+}
+function readAllEntries(dirEntry) {
+  const reader = dirEntry.createReader();
+  const all = [];
+  return new Promise((resolve, reject) => {
+    const next = () => reader.readEntries(batch => {
+      if (!batch.length) resolve(all); else { all.push(...batch); next(); }
+    }, reject);
+    next();
+  });
+}
+async function walkEntry(dirEntry, prefix, out) {
+  const kids = await readAllEntries(dirEntry);
+  const files = new Set(kids.filter(k => k.isFile).map(k => k.name.toLowerCase()));
+  for (const k of kids) {
+    if (k.isFile) {
+      if (isLoadable(k.name)) out.push({ path: prefix + k.name, getFile: () => new Promise((res, rej) => k.file(res, rej)) });
+    } else if (k.isDirectory && !skipDir(k.name) && !files.has((k.name + '.zip').toLowerCase())) {
+      await walkEntry(k, prefix + k.name + '/', out);
+    }
+  }
+}
+
+async function pickFolder() {
+  if (!canPickDir) { el.pickFolder.click(); return; }
+  let handle;
+  try {
+    handle = await window.showDirectoryPicker({ id: 'outline-backups', mode: 'read' });
+  } catch (err) {
+    if (!err || err.name !== 'AbortError') toast("The folder picker isn't available here. Drag the folder onto this page instead.");
+    return;
+  }
+  await openFolderHandle(handle);
+}
+async function openFolderHandle(handle) {
+  if (!editGuard()) return;
+  el.status.textContent = 'Looking for zip files in ' + handle.name + '…';
+  await idbSet('lastFolder', handle);
+  await loadLibrary(await libraryItems(false));
+}
+
+async function pickZips() {
+  if (!canPickDir || typeof window.showOpenFilePicker !== 'function') { el.pickZips.click(); return; }
+  let handles;
+  try {
+    handles = await window.showOpenFilePicker({ multiple: true, id: 'outline-zips', types: [{ description: 'Outline Exporter zips and saved structures', accept: { 'application/zip': ['.zip'], 'application/json': ['.json'] } }] });
+  } catch (err) {
+    if (!err || err.name !== 'AbortError') el.pickZips.click();
+    return;
+  }
+  addFiles(await Promise.all(handles.map(h => h.getFile())), handles);
+}
+
+// Zips added on their own are remembered for next time, and adding one again un-removes it.
+function addFiles(files, handles) {
+  if (!editGuard()) return;
+  const items = [];
+  files.forEach((f, k) => { if (f && isLoadable(f.name)) items.push({ path: f.name, getFile: async () => f, fileHandle: (handles && handles[k]) || null, added: true }); });
+  const zips = items.filter(i => /\.zip$/i.test(i.path));
+  if (!zips.length) { toast('Choose .zip files created by Outline Exporter.'); return; }
+  const keys = removedKeys();
+  files.forEach(f => { if (f && /\.zip$/i.test(f.name)) keys.delete(f.name.toLowerCase() + '|' + f.size); });
+  saveRemoved(keys);
+  if (canPickDir) rememberZips(items.map(i => i.fileHandle).filter(Boolean));
+  const append = !state.example && state.sources.length > 0;
+  loadItems(items, { label: append ? '' : (zips.length === 1 ? zips[0].path : plural(zips.length, 'zip file')), append, library: !append && canPickDir && items.some(i => i.fileHandle) });
+}
+
+function handleDrop(dt) {
+  const list = Array.from(dt.items || []).filter(i => i.kind === 'file');
+  if (!list.length) return;
+  // DataTransfer items are only readable during the drop event itself.
+  const handles = list.map(i => (i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : Promise.resolve(null)));
+  const entries = list.map(i => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null));
+  const files = list.map(i => i.getAsFile());
+  (async () => {
+    const hs = await Promise.all(handles);
+    const items = [];
+    let folders = 0, label = '', dirHandle = null;
+    const prefixFor = name => (list.length > 1 ? name + '/' : '');
+    for (let k = 0; k < list.length; k++) {
+      const h = hs[k], en = entries[k], f = files[k];
+      if (h && h.kind === 'directory') { folders++; label = h.name; dirHandle = h; await walkHandle(h, prefixFor(h.name), items); }
+      else if (!h && en && en.isDirectory) { folders++; label = en.name; await walkEntry(en, prefixFor(en.name), items); }
+      else if (f && isLoadable(f.name)) items.push({ path: f.name, getFile: async () => f });
+    }
+    if (!items.some(i => /\.zip$/i.test(i.path))) { toast('No .zip files were found in what you dropped.'); return; }
+    if (!folders) { addFiles(files, hs.map(h => (h && h.kind === 'file' ? h : null))); return; }
+    if (dirHandle && list.length === 1 && canPickDir) { await openFolderHandle(dirHandle); return; }
+    if (list.length > 1) label = plural(list.length, 'dropped item');
+    if (!editGuard()) return;
+    await loadItems(items, { label });
+  })().catch(err => toast('Couldn\'t read what you dropped (' + ((err && err.message) || err) + ').'));
+}
+
+// ---------- remembered library (IndexedDB) ----------
+let idbReady = null, idbBroken = false;
+function idbOpen() {
+  if (idbBroken) return Promise.reject(new Error('Browser storage is unavailable.'));
+  if (!idbReady) {
+    idbReady = new Promise((resolve, reject) => {
+      // Browser storage that never answers mustn't stall the viewer.
+      setTimeout(() => { idbBroken = true; reject(new Error('Browser storage did not respond.')); }, 4000);
+      const req = indexedDB.open('outline-backup-viewer', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('kv');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    idbReady.catch(() => { idbReady = null; });
+  }
+  return idbReady;
+}
+async function idbGet(key) {
+  try {
+    const db = await idbOpen();
+    return await new Promise((resolve, reject) => {
+      const r = db.transaction('kv').objectStore('kv').get(key);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  } catch (e) { return undefined; }
+}
+async function idbPut(key, value, remove) {
+  try {
+    const db = await idbOpen();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      if (remove) tx.objectStore('kv').delete(key); else tx.objectStore('kv').put(value, key);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) { /* storage unavailable, or a value that can't be stored */ }
+}
+const idbSet = (key, value) => idbPut(key, value, false);
+const idbDel = key => idbPut(key, null, true);
+
+// The viewer remembers the folder it opened and zips added on their own, as file handles, and
+// loads them again on the next visit. Browsers ask before a page reads them again, unless the
+// visitor chose to allow it on every visit.
+async function readLibrary() {
+  const folder = await idbGet('lastFolder');
+  const zips = await idbGet('zips');
+  return {
+    folder: folder && typeof folder.queryPermission === 'function' ? folder : null,
+    zips: Array.isArray(zips) ? zips.filter(h => h && typeof h.queryPermission === 'function') : []
+  };
+}
+async function allowed(handle, ask) {
+  let permission = 'prompt';
+  try { permission = await handle.queryPermission({ mode: 'read' }); } catch (e) { /* ask below */ }
+  if (permission !== 'granted' && ask) {
+    try { permission = await handle.requestPermission({ mode: 'read' }); } catch (e) { /* needs its own click */ }
+  }
+  return permission === 'granted';
+}
+// Collects what can be read now; the rest waits for a Reopen click.
+async function libraryItems(ask) {
+  const lib = await readLibrary();
+  const items = [], waiting = [];
+  let root = null;
+  if (lib.folder) {
+    if (await allowed(lib.folder, ask)) {
+      try {
+        await walkHandle(lib.folder, '', items);
+        root = lib.folder;
+      } catch (err) {
+        toast('Couldn’t read “' + lib.folder.name + '”. ' + (err && err.name === 'NotFoundError' ? 'It may have been moved or deleted.' : 'Choose it again with Open folder.'));
+      }
+    } else waiting.push(lib.folder);
+  }
+  for (const h of lib.zips) {
+    if (!(await allowed(h, ask))) { waiting.push(h); continue; }
+    let inFolder = false;
+    for (const it of items) {
+      if (!it.fileHandle || basename(it.path) !== h.name) continue;
+      try { if (await it.fileHandle.isSameEntry(h)) { inFolder = true; break; } } catch (e) { /* a different file */ }
+    }
+    if (!inFolder) items.push({ path: h.name, getFile: () => h.getFile(), fileHandle: h, added: true });
+  }
+  const label = lib.folder ? lib.folder.name : lib.zips.length === 1 ? lib.zips[0].name : plural(lib.zips.length, 'zip file');
+  return { items, waiting, root, label, lib };
+}
+async function loadLibrary(lib) {
+  state.waiting = lib.waiting;
+  state.lastHandle = lib.lib.folder;
+  updateReopen();
+  if (!lib.items.length) return false;
+  await loadItems(lib.items, { label: lib.label, root: lib.root, library: true });
+  return true;
+}
+async function reopenLibrary() {
+  if (!editGuard()) return;
+  const lib = await libraryItems(true);
+  if (!lib.items.length) {
+    state.waiting = lib.waiting;
+    updateReopen();
+    toast(lib.waiting.length ? 'Access wasn’t allowed. Click Reopen to try again.' : 'Nothing to reopen. Open a folder or add zips.');
+    return;
+  }
+  await loadLibrary(lib);
+  if (lib.waiting.length) toast(plural(lib.waiting.length, 'item') + ' still ' + (lib.waiting.length === 1 ? 'needs' : 'need') + ' permission. Click Reopen again to allow ' + (lib.waiting.length === 1 ? 'it.' : 'them.'));
+}
+async function rememberZips(handles) {
+  const zips = (await readLibrary()).zips;
+  for (const h of handles) {
+    if (!h || h.kind !== 'file' || !/\.zip$/i.test(h.name)) continue;
+    let known = false;
+    for (const z of zips) {
+      if (z.name !== h.name) continue;
+      try { if (await z.isSameEntry(h)) { known = true; break; } } catch (e) { /* a different file */ }
+    }
+    if (!known) zips.push(h);
+  }
+  await idbSet('zips', zips);
+}
+async function forgetZip(handle) {
+  const zips = (await readLibrary()).zips;
+  const keep = [];
+  for (const z of zips) {
+    let same = false;
+    try { same = await z.isSameEntry(handle); } catch (e) { /* a different file */ }
+    if (!same) keep.push(z);
+  }
+  await idbSet('zips', keep);
+}
+function updateReopen() {
+  const waiting = state.waiting || [];
+  el.reopen.hidden = !waiting.length;
+  if (!waiting.length) return;
+  const folder = waiting.find(h => h.kind === 'directory');
+  const zips = waiting.filter(h => h.kind === 'file').length;
+  el.reopen.textContent = 'Reopen ' + [folder ? folder.name : '', zips ? plural(zips, 'zip') : ''].filter(Boolean).join(' and ');
+  el.reopen.title = 'Load what you had open last time';
+}
+
+// Removing a collection only takes it out of the viewer; the zip stays where it is.
+const removedKeys = () => new Set(store.get('removed', []));
+function saveRemoved(keys) {
+  if (keys.size) store.set('removed', Array.from(keys)); else store.del('removed');
+}
+// A zip added on its own is forgotten; one found in a folder is skipped from then on.
+function removeCollection(src) {
+  if (!editGuard()) return;
+  if (src.added) {
+    if (src.fileHandle) forgetZip(src.fileHandle);
+  } else {
+    const keys = removedKeys();
+    keys.add(zipKey(src));
+    saveRemoved(keys);
+  }
+  state.sources = state.sources.filter(s => s !== src);
+  src.docs.forEach(d => state.docs.delete(d.id));
+  if (!src.added) state.removedHere++;
+  if (state.orgSrc === src.id) state.orgSrc = null;
+  updateStatus();
+  openLibrary();
+  toast('Removed “' + src.name + '” from the viewer. The zip itself isn’t changed.');
+}
+async function showRemoved() {
+  store.del('removed');
+  if (state.libraryView) await reopenLibrary();
+  else toast('They’ll show again the next time you open their folder or zips.');
+}
+// Buttons that remove or revert things ask for a second click.
+function confirmClick(b, label, run) {
+  if (b.classList.contains('armed')) { run(); return; }
+  b.dataset.label = b.innerHTML;
+  b.classList.add('armed');
+  b.textContent = label;
+  setTimeout(() => { if (b.isConnected && b.classList.contains('armed')) { b.classList.remove('armed'); b.innerHTML = b.dataset.label; } }, 4000);
+}
+
+// ---------- sidebar ----------
+function isCurrentDoc(d) { return !!state.current && state.current.type === 'doc' && state.current.id === d.id; }
+function srcById(id) { return state.sources.find(s => s.id === id); }
+function saveOpen() { store.set('openColls', Array.from(state.openColls).slice(-200)); }
+
+function runSearch() {
+  const out = [];
+  for (const src of state.sources) eachDoc(src, d => { if (state.terms.every(t => d.hay.includes(t))) out.push(d); });
+  return out;
+}
+function markTerms(text, terms) {
+  if (!terms.length) return esc(text);
+  const re = new RegExp('(' + terms.map(escRe).join('|') + ')', 'gi');
+  return String(text).split(re).map((part, i) => (i % 2 ? '<mark>' + esc(part) + '</mark>' : esc(part))).join('');
+}
+function highlightText(text) { return markTerms(text, state.terms); }
+function snippet(d) {
+  const t = d.text;
+  if (!t) return '';
+  const lower = t.toLowerCase();
+  let at = -1;
+  for (const term of state.terms) { const i = lower.indexOf(term); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  if (at < 0) return t.slice(0, 150) + (t.length > 150 ? '…' : '');
+  let s = Math.max(0, at - 60), e = Math.min(t.length, at + 110);
+  if (s > 0) { const sp = t.indexOf(' ', s); if (sp > 0 && sp < at) s = sp + 1; }
+  if (e < t.length) { const sp = t.lastIndexOf(' ', e); if (sp > at) e = sp; }
+  return (s > 0 ? '…' : '') + t.slice(s, e) + (e < t.length ? '…' : '');
+}
+
+function docRow(d, depth) {
+  const children = shownDocs(d.children);
+  const kids = children.length > 0;
+  const open = kids && state.openDocs.has(d.id);
+  const cur = isCurrentDoc(d);
+  const twisty = kids
+    ? '<button type="button" class="twisty" data-toggle-doc="' + esc(d.id) + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + esc(d.title) + '">' + ICON_CARET + '</button>'
+    : '<span class="twisty" aria-hidden="true"></span>';
+  return '<li><div class="row' + (cur ? ' current' : '') + '" style="--depth:' + depth + '">' + twisty +
+    '<button type="button" class="item" data-doc="' + esc(d.id) + '" title="' + esc(d.title) + '"' + (cur ? ' aria-current="page"' : '') + '><span class="t">' + esc(d.title) + '</span></button></div>' +
+    (open ? '<ul class="docs">' + children.map(c => docRow(c, depth + 1)).join('') + '</ul>' : '') + '</li>';
+}
+
+// Only collections that share a name need their export run spelled out.
+function dupLabel(src) {
+  if (state.sources.filter(s => s.name === src.name).length < 2) return '';
+  const run = runInfo(src.path);
+  return run ? 'Exported ' + run.when + (run.label ? ' · ' + run.label : '') : (dirname(src.path) || src.path);
+}
+
+function treeHtml() {
+  if (!state.sources.length) {
+    return '<div class="tree-note">' + (state.loading ? 'Reading zip files…' : 'No collections yet. Open a folder or add zip files.') + '</div>';
+  }
+  return state.sources.map(src => {
+    const open = !src.error && state.openColls.has(src.path);
+    const cur = state.current && state.current.type === 'coll' && state.current.src === src.id;
+    const sub = dupLabel(src);
+    const twisty = src.error
+      ? '<span class="twisty" aria-hidden="true"></span>'
+      : '<button type="button" class="twisty" data-toggle-coll="' + src.id + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + esc(src.name) + '">' + ICON_CARET + '</button>';
+    const badge = src.error ? '<span class="pill">Can’t read</span>'
+      : (src.example ? '<span class="pill ex">Example</span>' : '<span class="count">' + src.shown + '</span>');
+    return '<section class="coll"><div class="row coll-row' + (cur ? ' current' : '') + '">' + twisty +
+      '<button type="button" class="item" data-coll="' + src.id + '" title="' + esc(src.path) + '">' + ICON_ZIP + '<span class="t">' + esc(src.name) + '</span>' + badge + '</button></div>' +
+      (sub ? '<div class="coll-sub" title="' + esc(src.path) + '">' + esc(sub) + '</div>' : '') +
+      (open ? '<ul class="docs">' + shownDocs(src.roots).map(d => docRow(d, 1)).join('') + '</ul>' : '') + '</section>';
+  }).join('');
+}
+
+function resultsHtml() {
+  const res = state.results;
+  if (!res.length) return '<div class="tree-note">No documents match “' + esc(state.query) + '”.</div>';
+  const shown = res.slice(0, 400);
+  const groups = new Map();
+  shown.forEach(d => { if (!groups.has(d.src)) groups.set(d.src, []); groups.get(d.src).push(d); });
+  let html = '<div class="results-head">' + plural(res.length, 'match', 'matches') + (res.length > shown.length ? ', first ' + shown.length + ' shown' : '') + '</div>';
+  for (const [src, list] of groups) {
+    const sub = dupLabel(src);
+    html += '<div class="res-coll">' + esc(src.name) + (sub ? '<span class="res-sub">' + esc(sub) + '</span>' : '') + '</div>';
+    html += list.map(d => '<button type="button" class="res' + (isCurrentDoc(d) ? ' current' : '') + '" data-doc="' + esc(d.id) + '"><span class="res-title">' + highlightText(d.title) + '</span><span class="res-snip">' + highlightText(snippet(d)) + '</span></button>').join('');
+  }
+  return html;
+}
+
+function computeFlat() {
+  if (state.query) { state.flat = state.results.slice(); return; }
+  const out = [];
+  state.sources.forEach(src => eachDoc(src, d => out.push(d)));
+  state.flat = out;
+}
+
+function renderSidebar() {
+  const active = document.activeElement;
+  let focusKey = null;
+  if (active && el.tree.contains(active)) {
+    for (const a of ['data-doc', 'data-coll', 'data-toggle-doc', 'data-toggle-coll']) {
+      if (active.hasAttribute(a)) { focusKey = [a, active.getAttribute(a)]; break; }
+    }
+  }
+  if (state.query) state.results = runSearch();
+  el.listLabel.textContent = state.query ? 'Results' : 'Collections';
+  el.sortSeg.hidden = !!state.query;
+  el.tree.innerHTML = state.query ? resultsHtml() : treeHtml();
+  computeFlat();
+  updatePager();
+  if (focusKey) {
+    const n = el.tree.querySelector('[' + focusKey[0] + '="' + CSS.escape(focusKey[1]) + '"]');
+    if (n) n.focus({ preventScroll: true });
+  }
+}
+function scrollCurrentIntoView() {
+  const n = el.tree.querySelector('.row.current, .res.current');
+  if (n) n.scrollIntoView({ block: 'nearest' });
+}
+
+function updateStatus() {
+  if (state.loading) return;
+  if (state.example) { el.status.textContent = 'Example data. Open a folder to see your backups.'; return; }
+  const ok = state.sources.filter(s => !s.error);
+  const bad = state.sources.length - ok.length;
+  const hidden = ok.reduce((n, s) => n + s.docs.length - s.shown, 0);
+  const parts = [plural(ok.length, 'collection'), plural(ok.reduce((n, s) => n + s.shown, 0), 'document')];
+  if (hidden) parts.push(hidden + ' hidden');
+  if (bad) parts.push(bad + ' can’t be read');
+  if (state.skipped) parts.push(plural(state.skipped, 'zip') + ' without documents skipped');
+  el.status.textContent = parts.join(' · ');
+}
+
+function updatePager() {
+  const list = state.flat, cur = state.current;
+  let hasPrev = false, hasNext = false;
+  if (cur && cur.type === 'doc') {
+    const i = list.findIndex(d => d.id === cur.id);
+    hasPrev = i > 0;
+    hasNext = i >= 0 ? i < list.length - 1 : list.length > 0;
+  } else if (cur && cur.type === 'coll') {
+    hasNext = list.some(d => d.src.id === cur.src);
+  } else {
+    hasNext = list.length > 0;
+  }
+  el.prev.disabled = !hasPrev;
+  el.next.disabled = !hasNext;
+}
+function step(delta) {
+  const list = state.flat, cur = state.current;
+  if (!list.length) return;
+  if (cur && cur.type === 'coll') {
+    if (delta > 0) { const first = list.find(d => d.src.id === cur.src); if (first) openDoc(first.id); }
+    return;
+  }
+  const i = cur && cur.type === 'doc' ? list.findIndex(d => d.id === cur.id) : -1;
+  const n = i + delta;
+  if (n >= 0 && n < list.length) openDoc(list[n].id);
+}
+
+// ---------- reader ----------
+function showReaderView() { el.app.dataset.view = 'doc'; }
+function showOverview(html) {
+  el.overview.innerHTML = html;
+  el.overview.hidden = false;
+  el.overview.scrollTop = 0;
+  el.frame.hidden = true;
+  el.loading.hidden = true;
+  state.renderToken++;
+}
+
+function renderCrumbs() {
+  const cur = state.current;
+  const sep = '<span class="sep" aria-hidden="true">/</span>';
+  updateDocTools();
+  if (!cur) { el.crumbs.innerHTML = '<span class="here">' + esc(state.label || 'Backups') + '</span>'; return; }
+  if (cur.type === 'coll') {
+    const src = srcById(cur.src);
+    if (!src) { el.crumbs.innerHTML = ''; return; }
+    el.crumbs.innerHTML = cur.organize
+      ? '<button type="button" data-coll="' + src.id + '" title="' + esc(src.name) + '">' + esc(src.name) + '</button>' + sep + '<span class="here">Organize pages</span>'
+      : '<span class="here" title="' + esc(src.name) + '">' + esc(src.name) + '</span>';
+    return;
+  }
+  const d = state.docs.get(cur.id);
+  if (!d) { el.crumbs.innerHTML = ''; return; }
+  const parts = ['<button type="button" data-coll="' + d.src.id + '" title="' + esc(d.src.name) + '">' + esc(d.src.name) + '</button>'];
+  const chain = [];
+  for (let p = d.parent; p; p = p.parent) chain.unshift(p);
+  chain.forEach(p => parts.push('<button type="button" data-doc="' + esc(p.id) + '" title="' + esc(p.title) + '">' + esc(p.title) + '</button>'));
+  parts.push('<span class="here" title="' + esc(d.title) + '">' + esc(d.title) + '</span>');
+  el.crumbs.innerHTML = parts.join(sep) + (isHidden(d) ? '<span class="pill hid-pill" title="Hidden from the sidebar and search. Organize pages shows it again.">Hidden</span>' : '') +
+    (d.edit ? '<span class="pill ex hid-pill" title="Edited in this viewer. The zip still has the original.">Edited</span>' : '');
+  updateDocTools();
+}
+
+function collSummary(src) {
+  if (src.error) return 'Can’t read: ' + src.error;
+  const run = runInfo(src.path);
+  const hidden = src.docs.length - src.shown;
+  const bits = [plural(src.shown, 'document') + (hidden ? ' (' + hidden + ' hidden)' : '')];
+  if (src.example) bits.push('example data');
+  else bits.push(run ? 'exported ' + run.when : 'saved ' + formatDate(src.modified));
+  if (!src.example) bits.push(src.path);
+  return bits.join(' · ');
+}
+function tocHtml(list) {
+  return '<ul>' + shownDocs(list).map(d => '<li><button type="button" data-doc="' + esc(d.id) + '">' + esc(d.title) + '</button>' + (shownDocs(d.children).length ? tocHtml(d.children) : '') + '</li>').join('') + '</ul>';
+}
+
+function openLibrary() {
+  if (!editGuard()) return;
+  state.current = null;
+  renderSidebar();
+  renderCrumbs();
+  const ok = state.sources.filter(s => !s.error);
+  let html = '<div class="ov"><div class="eyebrow">' + (state.example ? 'Example' : 'Backups') + '</div><h1>' + esc(state.label || 'Backups') + '</h1>';
+  if (!state.sources.length && state.removedHere) {
+    html += '<p class="note info">Every collection here was removed from the viewer.</p>' + removedNote() + '</div>';
+    showOverview(html);
+    return;
+  }
+  if (!state.sources.length) {
+    html += '<p class="note info">No zip files from Outline Exporter were found here' +
+      (state.skipped ? ' (' + plural(state.skipped, 'zip file') + ' had no documents)' : '') +
+      '. Choose the folder that holds your export runs, or drag .zip files onto this page.</p>' +
+      '<button type="button" class="btn primary" data-action="open-folder">Open folder</button></div>';
+    showOverview(html);
+    return;
+  }
+  const docs = ok.reduce((n, s) => n + s.shown, 0);
+  const hidden = ok.reduce((n, s) => n + s.docs.length - s.shown, 0);
+  const atts = ok.reduce((n, s) => n + s.attachments, 0);
+  const bytes = state.sources.reduce((n, s) => n + s.size, 0);
+  html += '<div class="meta"><span>' + plural(ok.length, 'collection') + '</span><span>' + plural(docs, 'document') + '</span>' + (hidden ? '<span>' + hidden + ' hidden</span>' : '') +
+    '<span>' + plural(atts, 'attachment') + '</span><span>' + formatBytes(bytes) + ' of zips</span></div>';
+  if (state.skipped) html += '<p class="note info">' + plural(state.skipped, 'zip file') + ' in this folder had no documents and ' + (state.skipped === 1 ? 'was' : 'were') + ' skipped.</p>';
+  html += '<h2>Collections</h2><ul class="lib">' + state.sources.map(s => '<li' + (s.error ? ' class="bad"' : '') + '><button type="button" class="lib-open" data-coll="' + s.id + '"><span class="n">' + esc(s.name) + '</span><span class="s">' + esc(collSummary(s)) + '</span></button>' +
+    (s.example ? '' : '<button type="button" class="lib-x" data-action="remove" data-src="' + s.id + '" title="Remove from viewer" aria-label="Remove ' + esc(s.name) + ' from the viewer">' + ICON_X + '</button>') + '</li>').join('') + '</ul>';
+  html += removedNote() + '</div>';
+  showOverview(html);
+}
+
+function removedNote() {
+  const n = state.removedHere;
+  return n ? '<p class="structure-line">' + plural(n, 'removed collection') + (n === 1 ? ' isn’t' : ' aren’t') + ' shown. <button type="button" class="org-link" data-action="unremove">Show ' + (n === 1 ? 'it' : 'them') + ' again</button></p>' : '';
+}
+function savedLine(src) {
+  const f = src.savedFrom || { kind: 'browser' };
+  const where = f.kind === 'browser' ? 'in this browser'
+    : f.kind === 'linked' ? 'in ' + esc(f.path) + ', the file you chose'
+      : 'in ' + esc(basename(f.path)) + (f.sameDir ? ' next to the zip' : dirname(f.path) ? ', in the “' + esc(dirname(f.path)) + '” folder' : ', in the folder you opened');
+  return 'Page structure: saved ' + where + '.';
+}
+function openCollection(srcId) {
+  const src = srcById(srcId);
+  if (!src || !editGuard()) return;
+  state.current = { type: 'coll', src: src.id };
+  if (!src.error) { state.openColls.add(src.path); saveOpen(); }
+  renderSidebar();
+  scrollCurrentIntoView();
+  renderCrumbs();
+  showReaderView();
+  let html = '<div class="ov"><div class="eyebrow">Collection</div><h1>' + esc(src.name) + '</h1>';
+  if (src.error) {
+    html += '<p class="note">' + esc(src.error) + '</p><p class="path">' + esc(src.path) + '</p>' +
+      '<div class="ov-actions"><button type="button" class="btn" data-action="remove" data-src="' + src.id + '">Remove from viewer</button></div></div>';
+    showOverview(html);
+    return;
+  }
+  const run = runInfo(src.path);
+  const hidden = src.docs.length - src.shown;
+  html += '<div class="meta"><span>' + plural(src.shown, 'document') + '</span>' + (hidden ? '<span>' + hidden + ' hidden</span>' : '') + '<span>' + plural(src.attachments, 'attachment') + '</span><span>' + formatBytes(src.size) + ' zip</span>' +
+    (src.example ? '<span>Example data</span>' : '<span>' + (run ? 'Exported ' + run.when : 'Saved ' + formatDate(src.modified)) + '</span>') + '</div>';
+  if (!src.example) html += '<p class="path">' + esc(src.path) + '</p>';
+  const nested = src.docs.some(d => d.parent);
+  const from = {
+    draft: 'Page structure: organized here, not saved yet.' + (src.sidecar ? ' <button type="button" class="org-link" data-action="use-saved" data-src="' + src.id + '">Use the saved structure instead</button>' : ''),
+    saved: savedLine(src),
+    export: 'Page structure: recorded by the exporter.'
+  }[src.structureFrom];
+  if (from) html += '<p class="structure-line">' + from + '</p>';
+  else if (!nested && src.docs.length > 1) {
+    html += '<p class="note info">This backup doesn’t record which pages sit under which, so they’re listed in Outline’s sidebar order. In that order a page’s sub-pages always come right after it, so you can rebuild the structure with Organize pages.</p>';
+  }
+  const edited = src.docs.filter(d => d.edit).length;
+  if (edited) html += '<p class="structure-line">' + plural(edited, 'page') + ' edited in this viewer.</p>';
+  html += '<div class="ov-actions"><button type="button" class="btn' + (from || nested || src.docs.length < 2 ? '' : ' primary') + '" data-action="organize" data-src="' + src.id + '">Organize pages</button>' +
+    '<button type="button" class="btn" data-action="load-structure" data-src="' + src.id + '" title="Choose the .structure.json file with this zip’s page structure">Load structure file…</button>' +
+    '<button type="button" class="btn" data-action="export" data-src="' + src.id + '" title="Save a new zip with the pages in folders as organized here, edits applied and hidden pages left out">Export zip…</button>' +
+    (src.example ? '' : '<button type="button" class="btn" data-action="remove" data-src="' + src.id + '" title="Take this collection out of the viewer. The zip isn’t changed.">Remove from viewer</button>') + '</div>';
+  html += '<h2>Documents</h2>' + (src.shown
+    ? '<div class="toc">' + tocHtml(src.roots) + '</div>'
+    : '<p class="note info">Every page in this collection is hidden. Use Organize pages to show them again.</p>') + '</div>';
+  showOverview(html);
+}
+
+// ---------- organizing pages ----------
+// The organizer lists a collection's pages in Outline's sidebar order with a depth for each, the
+// way Outline nests them: a page's parent is the nearest page above it with a smaller depth, so
+// sub-pages always follow their page and move with it. Hidden pages stay in the zip and in this
+// list, and the rest of the viewer leaves them and their sub-pages out.
+const ICON_OUT = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4h6M8 8h6M8 12h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M5 5.5 2.5 8 5 10.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_IN = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4h6M8 8h6M8 12h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M2.5 5.5 5 8l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_EYE = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const ICON_EYE_OFF = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+const canIndent = (depths, p) => p > 0 && depths[p] <= depths[p - 1];
+const hasSubPages = (depths, p) => p + 1 < depths.length && depths[p + 1] > depths[p];
+const selRange = () => [Math.min(state.orgAnchor, state.orgFocus), Math.max(state.orgAnchor, state.orgFocus)];
+function subtreeEnd(depths, p) {
+  let e = p;
+  while (e + 1 < depths.length && depths[e + 1] > depths[p]) e++;
+  return e;
+}
+// The selected pages plus the sub-pages that move with them.
+function selBlock(depths) {
+  const [lo, hi] = selRange();
+  let min = depths[lo];
+  for (let p = lo + 1; p <= hi; p++) min = Math.min(min, depths[p]);
+  let end = hi;
+  while (end + 1 < depths.length && depths[end + 1] > min) end++;
+  return [lo, end];
+}
+// Pages in a block whose parent is outside it.
+function blockRoots(depths, lo, hi) {
+  const roots = [];
+  let min = Infinity;
+  for (let p = lo; p <= hi; p++) if (depths[p] <= min) { roots.push(p); min = depths[p]; }
+  return roots;
+}
+// Depths for a block moving to depth `base`: its top pages land at `base`, and every other page
+// stays under the same parent.
+function rebaseBlock(depths, lo, hi, base) {
+  const out = [], open = [];
+  for (let p = lo; p <= hi; p++) {
+    while (open.length && depths[open[open.length - 1]] >= depths[p]) open.pop();
+    out.push(open.length ? out[open[open.length - 1] - lo] + 1 : base);
+    open.push(p);
+  }
+  return out;
+}
+// Moves a block under a page (after its other sub-pages), just above a page (at its level), or to
+// the top level (after the top-level page it was in).
+function moveBlock(arr, lo, hi, target, where) {
+  const base = where === 'under' ? arr.depths[target] + 1 : where === 'before' ? arr.depths[target] : 0;
+  const moved = rebaseBlock(arr.depths, lo, hi, base);
+  const seq = arr.seq.slice(), depths = arr.depths.slice();
+  const len = hi - lo + 1;
+  const pages = seq.splice(lo, len);
+  depths.splice(lo, len);
+  let at;
+  if (where === 'top') {
+    let top = lo - 1;
+    while (top > 0 && depths[top] > 0) top--;
+    at = top < 0 ? 0 : subtreeEnd(depths, top) + 1;
+  } else {
+    const t = target > hi ? target - len : target;
+    at = where === 'under' ? subtreeEnd(depths, t) + 1 : t;
+  }
+  seq.splice(at, 0, ...pages);
+  depths.splice(at, 0, ...moved);
+  return { seq, depths, hidden: arr.hidden, at };
+}
+// Swaps a block with the page (and its sub-pages) before or after it at the same level.
+function swapWithSibling(arr, lo, hi, dir) {
+  const d = arr.depths, level = d[lo];
+  for (let p = lo + 1; p <= hi; p++) if (d[p] < level) return null;
+  let a, b, c, e;
+  if (dir < 0) {
+    let p = lo - 1;
+    while (p >= 0 && d[p] > level) p--;
+    if (p < 0 || d[p] !== level) return null;
+    [a, b, c, e] = [p, lo - 1, lo, hi];
+  } else {
+    if (hi + 1 >= d.length || d[hi + 1] !== level) return null;
+    [a, b, c, e] = [lo, hi, hi + 1, subtreeEnd(d, hi + 1)];
+  }
+  const swap = x => x.slice(0, a).concat(x.slice(c, e + 1), x.slice(a, b + 1), x.slice(e + 1));
+  return { seq: swap(arr.seq), depths: swap(d), hidden: arr.hidden, shift: dir < 0 ? a - c : e - b };
+}
+// Hidden pages hide their sub-pages too.
+function hiddenFlags(arr) {
+  const at = depthsToParents(arr.depths);
+  const out = [];
+  arr.seq.forEach((i, p) => out.push(arr.hidden.has(i) || (at[p] >= 0 && out[at[p]])));
+  return out;
+}
+
+function openOrganizer(srcId) {
+  const src = srcById(srcId);
+  if (!src || src.error || !editGuard()) return;
+  if (state.orgSrc !== src.id) { state.orgSrc = src.id; state.orgAnchor = state.orgFocus = 0; }
+  src.arr = arrangementOf(src);
+  if (!src.undo) src.undo = [];
+  if (!src.fold) src.fold = loadFold(src);
+  state.orgPick = null;
+  state.current = { type: 'coll', src: src.id, organize: true };
+  state.openColls.add(src.path);
+  saveOpen();
+  renderSidebar();
+  renderCrumbs();
+  showReaderView();
+  showOverview('<div class="ov org"><div class="eyebrow">Organize pages</div><h1>' + esc(src.name) + '</h1>' +
+    '<p>Pages are listed in Outline’s sidebar order, where a page’s sub-pages come right after it. Click a page, or Shift+click to select several, then:</p>' +
+    '<ul class="org-help">' +
+    '<li><kbd>Tab</kbd> puts it under the page above, and <kbd>Shift</kbd>+<kbd>Tab</kbd> moves it back out.</li>' +
+    '<li><strong>Move under…</strong> (<kbd>M</kbd>) puts it under any page: type part of that page’s name. You can also drag it onto that page.</li>' +
+    '<li><kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd> move it up or down among the pages at its level.</li>' +
+    '<li><strong>Hide</strong> (<kbd>H</kbd>) takes it out of the viewer. The zip keeps it, and <strong>Show</strong> brings it back.</li>' +
+    '</ul>' +
+    '<p>Sub-pages always move with their page. Click the arrow beside a page, or press <kbd>←</kbd> and <kbd>→</kbd>, to collapse or expand its sub-pages in this list, and <strong>Collapse all</strong> to see only the top-level pages. The sidebar updates as you go, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes.</p>' +
+    '<p><strong>Suggest from titles</strong> nests pages whose titles start with an earlier page’s name, such as “Onboarding - Week 1” under “Onboarding Guide”, or its initials, such as “OG - Checklist”. Check its suggestions before saving.</p>' +
+    '<div class="org-bar"><div class="org-actions">' +
+    '<button type="button" class="btn" data-org="move" title="Put the selected pages under another page (M)">Move under…</button>' +
+    '<button type="button" class="btn" data-org="hide" id="orgHide">Hide</button>' +
+    '<button type="button" class="btn" data-org="undo" id="orgUndo" title="Undo (Ctrl+Z)">Undo</button>' +
+    '<span class="org-gap" aria-hidden="true"></span>' +
+    '<button type="button" class="btn" data-org="suggest">Suggest from titles</button>' +
+    '<button type="button" class="btn" data-org="flatten">Flatten</button>' +
+    '<button type="button" class="btn primary" data-org="save" id="orgSave">Save</button></div>' +
+    '<div class="org-view">' +
+    '<button type="button" class="org-link" data-org="collapse-all" id="orgCollapseAll" title="Show only the top-level pages in this list">Collapse all</button>' +
+    '<button type="button" class="org-link" data-org="expand-all" id="orgExpandAll" title="Show every page in this list">Expand all</button>' +
+    '<span class="org-status"><span class="org-state" id="orgState"></span><button type="button" class="org-link" data-org="discard" id="orgDiscard" hidden>Discard</button></span></div>' +
+    '<div class="org-pick" id="orgPick" hidden></div></div>' +
+    '<div class="org-list" id="orgList" tabindex="0" role="tree" aria-multiselectable="true" aria-label="Pages in Outline order"></div></div>');
+  renderOrgRows(src);
+  scrollOrgSelection();
+  focusOrgList();
+}
+function focusOrgList() {
+  const list = document.getElementById('orgList');
+  if (list) list.focus({ preventScroll: true });
+}
+
+function renderOrgRows(src) {
+  const list = document.getElementById('orgList');
+  if (!list || !src.arr) return;
+  const { seq, depths, hidden } = src.arr;
+  const n = seq.length;
+  // Pages inside a collapsed page aren't listed, and a selection inside one moves up to it.
+  const shown = [];
+  let parents = 0, folded = 0;
+  for (let p = 0, skip = -1; p < n; p++) {
+    if (skip >= 0 && depths[p] > skip) continue;
+    const kids = hasSubPages(depths, p);
+    const shut = kids && src.fold.has(seq[p]);
+    if (kids) parents++;
+    if (shut) folded++;
+    skip = shut ? depths[p] : -1;
+    shown.push(p);
+  }
+  const listed = new Set(shown);
+  const up = p => { p = Math.max(0, Math.min(p, n - 1)); while (p > 0 && !listed.has(p)) p--; return p; };
+  state.orgAnchor = up(state.orgAnchor);
+  state.orgFocus = up(state.orgFocus);
+  state.orgShown = shown;
+  const [lo, hi] = selRange();
+  const hid = hiddenFlags(src.arr);
+  list.innerHTML = shown.map(p => {
+    const i = seq[p], d = src.docs[i];
+    const sel = p >= lo && p <= hi;
+    const self = hidden.has(i);
+    const kids = hasSubPages(depths, p);
+    const shut = kids && src.fold.has(i);
+    const inside = shut ? subtreeEnd(depths, p) - p : 0;
+    const eye = self
+      ? '<button type="button" class="org-btn org-eye" data-org="hide" data-p="' + p + '" title="Show in the viewer (H)" aria-label="Show in the viewer">' + ICON_EYE_OFF + '</button>'
+      : hid[p]
+        ? '<span class="org-btn org-eye" title="Hidden with the page it’s under">' + ICON_EYE_OFF + '</span>'
+        : '<button type="button" class="org-btn org-eye" data-org="hide" data-p="' + p + '" title="Hide from the viewer (H)" aria-label="Hide from the viewer">' + ICON_EYE + '</button>';
+    const fold = kids
+      ? '<button type="button" class="org-fold" data-org="fold" data-p="' + p + '" aria-expanded="' + !shut + '" aria-label="' + (shut ? 'Expand ' : 'Collapse ') + esc(d.title) + '" title="' + (shut ? 'Expand (→)' : 'Collapse (←)') + '">' + ICON_CARET + '</button>'
+      : '<span class="org-fold" aria-hidden="true"></span>';
+    return '<div class="org-row' + (sel ? ' sel' : '') + (p === state.orgFocus ? ' focus' : '') + (hid[p] ? ' hid' : '') + '" id="org-' + p + '" role="treeitem" aria-level="' + (depths[p] + 1) + '"' + (kids ? ' aria-expanded="' + !shut + '"' : '') + ' aria-selected="' + sel + '" data-p="' + p + '" draggable="true" style="--d:' + depths[p] + '">' +
+      '<button type="button" class="org-btn" data-org="out" data-p="' + p + '" title="Move out (Shift+Tab)" aria-label="Move out"' + (depths[p] > 0 ? '' : ' disabled') + '>' + ICON_OUT + '</button>' +
+      '<button type="button" class="org-btn" data-org="in" data-p="' + p + '" title="Put under the page above (Tab)" aria-label="Put under the page above"' + (canIndent(depths, p) ? '' : ' disabled') + '>' + ICON_IN + '</button>' +
+      fold + '<span class="org-t" title="' + esc(d.title) + '">' + esc(d.title) + '</span>' +
+      (inside ? '<span class="org-count" title="' + plural(inside, 'page') + ' inside">' + inside + '</span>' : '') +
+      (self ? '<span class="org-tag">Hidden</span>' : '') + eye + '</div>';
+  }).join('');
+  list.setAttribute('aria-activedescendant', 'org-' + state.orgFocus);
+  const collapseAll = document.getElementById('orgCollapseAll');
+  const expandAll = document.getElementById('orgExpandAll');
+  if (collapseAll) collapseAll.disabled = folded === parents;
+  if (expandAll) expandAll.disabled = !folded;
+  updateOrgBar(src);
+}
+const foldKey = src => 'fold:' + zipKey(src);
+function loadFold(src) {
+  const raw = store.get(foldKey(src), null) || store.get(oldKey('fold', src), []);
+  return new Set(Array.isArray(raw) ? raw.filter(i => Number.isInteger(i) && i >= 0 && i < src.docs.length) : []);
+}
+function saveFold(src) {
+  if (src.fold.size) store.set(foldKey(src), Array.from(src.fold));
+  else store.del(foldKey(src));
+  store.del(oldKey('fold', src));
+}
+// Collapsing only changes this list; the structure and the sidebar stay as they are.
+function setFold(src, p, collapse) {
+  const i = src.arr.seq[p];
+  if (collapse === src.fold.has(i)) return;
+  if (collapse) src.fold.add(i); else src.fold.delete(i);
+  saveFold(src);
+  renderOrgRows(src);
+  scrollOrgSelection();
+}
+function foldAll(src, collapse) {
+  const { seq, depths } = src.arr;
+  src.fold = new Set(collapse ? seq.filter((i, p) => hasSubPages(depths, p)) : []);
+  saveFold(src);
+  renderOrgRows(src);
+  scrollOrgSelection();
+}
+// Like a tree: → expands a page, then steps into it; ← collapses it, then steps out to its parent.
+function arrowFold(src, right) {
+  const { seq, depths } = src.arr;
+  const p = state.orgFocus;
+  const kids = hasSubPages(depths, p);
+  const shut = kids && src.fold.has(seq[p]);
+  let to = -1;
+  if (right) {
+    if (shut) { setFold(src, p, false); return; }
+    if (kids) to = p + 1;
+  } else {
+    if (kids && !shut) { setFold(src, p, true); return; }
+    for (to = p - 1; to >= 0 && depths[to] >= depths[p]; to--);
+  }
+  if (to < 0) return;
+  state.orgAnchor = state.orgFocus = to;
+  paintOrgSelection();
+  scrollOrgSelection();
+}
+function paintOrgSelection() {
+  const src = srcById(state.orgSrc);
+  const list = document.getElementById('orgList');
+  if (!src || !list) return;
+  const [lo, hi] = selRange();
+  list.querySelectorAll('.org-row').forEach(row => {
+    const p = +row.getAttribute('data-p');
+    const sel = p >= lo && p <= hi;
+    row.classList.toggle('sel', sel);
+    row.classList.toggle('focus', p === state.orgFocus);
+    row.setAttribute('aria-selected', String(sel));
+  });
+  list.setAttribute('aria-activedescendant', 'org-' + state.orgFocus);
+  updateOrgBar(src);
+}
+function scrollOrgSelection() {
+  const row = document.getElementById('org-' + state.orgFocus);
+  if (row) row.scrollIntoView({ block: 'nearest' });
+}
+function updateOrgBar(src) {
+  const [lo, hi] = selRange();
+  const hid = hiddenFlags(src.arr);
+  let show = true;
+  for (let p = lo; p <= hi; p++) show = show && hid[p];
+  const hide = document.getElementById('orgHide');
+  if (hide) {
+    hide.textContent = show ? 'Show' : 'Hide';
+    hide.title = show ? 'Show the selected pages in the viewer again (H)' : 'Hide the selected pages from the viewer. The zip keeps them. (H)';
+  }
+  const undo = document.getElementById('orgUndo');
+  if (undo) undo.disabled = !src.undo.length;
+  updateOrgState(src);
+}
+function updateOrgState(src) {
+  const label = document.getElementById('orgState');
+  if (!label) return;
+  label.textContent = src.dirty ? 'Not saved' : ({ saved: 'Saved', export: 'From the export' }[src.structureFrom] || '');
+  label.classList.toggle('dirty', !!src.dirty);
+  const discard = document.getElementById('orgDiscard');
+  if (discard) discard.hidden = !src.dirty;
+}
+
+// Every change goes through commit, so it can be undone.
+function commit(src, next, sel) {
+  if (arrangementKey(next) === arrangementKey(src.arr)) return false;
+  src.undo.push({ arr: src.arr, anchor: state.orgAnchor, focus: state.orgFocus });
+  if (src.undo.length > 200) src.undo.shift();
+  setArrangement(src, next, sel);
+  return true;
+}
+function setArrangement(src, arr, sel) {
+  applyArrangement(src, arr);
+  src.arr = arrangementOf(src);
+  if (sel) { state.orgAnchor = sel[0]; state.orgFocus = sel[1]; }
+  markChanged(src, true);
+  updateStatus();
+  const [lo, hi] = selRange();
+  for (let p = lo; p <= hi && p < src.arr.seq.length; p++) {
+    for (let d = src.docs[src.arr.seq[p]].parent; d; d = d.parent) { state.openDocs.add(d.id); src.fold.delete(d.index); }
+  }
+  saveFold(src);
+  renderSidebar();
+  renderOrgRows(src);
+  scrollOrgSelection();
+}
+function undo(src) {
+  const last = src.undo.pop();
+  if (!last) { toast('Nothing to undo.'); return; }
+  setArrangement(src, last.arr, [last.anchor, last.focus]);
+}
+
+function shiftSelection(src, delta) {
+  const { seq, depths, hidden } = src.arr;
+  const [lo, hi] = selBlock(depths);
+  if (delta > 0 && !canIndent(depths, lo)) return;
+  if (delta < 0 && depths.slice(lo, hi + 1).some(v => v === 0)) return;
+  commit(src, { seq, depths: depths.map((v, p) => (p >= lo && p <= hi ? v + delta : v)), hidden });
+}
+function stepSelection(src, dir) {
+  const arr = src.arr;
+  const [lo, hi] = selBlock(arr.depths);
+  const res = swapWithSibling(arr, lo, hi, dir);
+  if (!res) {
+    toast(arr.depths.slice(lo, hi + 1).some(v => v < arr.depths[lo])
+      ? 'Select pages at the same level to move them up or down.'
+      : 'Already the ' + (dir < 0 ? 'first' : 'last') + ' page at its level. Use Move under… to put it somewhere else.');
+    return;
+  }
+  commit(src, res, [state.orgAnchor + res.shift, state.orgFocus + res.shift]);
+}
+function moveSelection(src, target, where) {
+  const arr = src.arr;
+  const [lo, hi] = selBlock(arr.depths);
+  const [sLo, sHi] = selRange();
+  if (where !== 'top' && target >= lo && target <= hi) return;
+  const roots = blockRoots(arr.depths, lo, hi);
+  const what = roots.length === 1 ? '“' + src.docs[arr.seq[roots[0]]].title + '”' : plural(roots.length, 'page');
+  const dest = where === 'top' ? '' : src.docs[arr.seq[target]].title;
+  const res = moveBlock(arr, lo, hi, target, where);
+  const a = res.at, b = res.at + (sHi - sLo);
+  if (!commit(src, res, state.orgAnchor <= state.orgFocus ? [a, b] : [b, a])) {
+    toast(what + (roots.length === 1 ? ' is' : ' are') + ' already there.');
+    return;
+  }
+  toast(where === 'top' ? 'Moved ' + what + ' to the top level.' : 'Moved ' + what + (where === 'under' ? ' under “' : ' above “') + dest + '”.');
+}
+// Hiding flags the top-most selected pages; their sub-pages are hidden along with them.
+function toggleHidden(src, hideOnly) {
+  const { seq, depths, hidden } = src.arr;
+  const [lo, hi] = selRange();
+  const end = selBlock(depths)[1];
+  const before = hiddenFlags(src.arr);
+  const parentAt = depthsToParents(depths);
+  const picked = [];
+  for (let p = lo; p <= hi; p++) picked.push(p);
+  const show = picked.every(p => before[p]);
+  if (show && hideOnly) return;
+  const next = new Set(hidden);
+  const changed = [];
+  for (const p of picked) {
+    if (show) {
+      if (hidden.has(seq[p])) { next.delete(seq[p]); changed.push(p); }
+      continue;
+    }
+    if (before[p]) continue;
+    let a = parentAt[p];
+    while (a >= 0 && !changed.includes(a)) a = parentAt[a];
+    if (a < 0) { next.add(seq[p]); changed.push(p); }
+  }
+  if (!changed.length) {
+    let a = parentAt[lo];
+    while (a >= 0 && !hidden.has(seq[a])) a = parentAt[a];
+    if (a >= 0) toast('“' + src.docs[seq[lo]].title + '” is hidden because “' + src.docs[seq[a]].title + '” is. Show that page, or move this one out from under it.');
+    return;
+  }
+  commit(src, { seq, depths, hidden: next });
+  const after = hiddenFlags(src.arr);
+  let flipped = 0;
+  for (let p = lo; p <= end; p++) if (before[p] !== after[p]) flipped++;
+  const subs = Math.max(0, flipped - changed.length);
+  const n = changed.length + subs;
+  const what = (changed.length === 1 ? '“' + src.docs[seq[changed[0]]].title + '”' : plural(changed.length, 'page')) + (subs ? ' and ' + plural(subs, 'sub-page') : '');
+  const still = picked.filter(p => after[p]).length;
+  toast(show
+    ? what + (n === 1 ? ' is' : ' are') + ' back in the viewer.' + (still ? ' ' + plural(still, 'selected page') + (still === 1 ? ' is' : ' are') + ' still hidden with the page above ' + (still === 1 ? 'it' : 'them') + '.' : '')
+    : what + ' hidden from the viewer. The zip still has ' + (n === 1 ? 'it' : 'them') + '.');
+}
+function suggestStructure(src) {
+  const { seq, hidden } = src.arr;
+  const depths = suggestDepths(seq.map(i => src.docs[i]));
+  commit(src, { seq, depths, hidden });
+  const nested = depths.filter(d => d > 0).length;
+  toast(nested
+    ? 'Suggested ' + plural(nested, 'nested page') + ' from titles. Check them, then press Save.'
+    : 'No title patterns found to suggest from. Use Tab and Shift+Tab to nest pages.');
+}
+
+// "Move under…" picks the new parent by name, since it's often far away in a long list.
+function openPicker(src) {
+  const box = document.getElementById('orgPick');
+  if (!box) return;
+  const { seq, depths } = src.arr;
+  const [lo, hi] = selBlock(depths);
+  const roots = blockRoots(depths, lo, hi);
+  state.orgPick = { active: 0, targets: [] };
+  box.innerHTML = '<label class="org-pick-label" for="orgPickInput">' +
+    (roots.length === 1 ? 'Move “' + esc(src.docs[seq[roots[0]]].title) + '” under' : 'Move ' + plural(roots.length, 'page') + ' under') + '</label>' +
+    '<input id="orgPickInput" type="text" placeholder="Type part of a page name" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="orgPickList" aria-autocomplete="list">' +
+    '<div class="org-pick-list" id="orgPickList" role="listbox" aria-label="Pages"></div>';
+  box.hidden = false;
+  renderPick(src);
+  document.getElementById('orgPickInput').focus();
+}
+function renderPick(src) {
+  const input = document.getElementById('orgPickInput');
+  const listEl = document.getElementById('orgPickList');
+  if (!input || !listEl || !state.orgPick) return;
+  const q = input.value.trim().toLowerCase();
+  const terms = q.split(/\s+/).filter(Boolean);
+  const { seq, depths } = src.arr;
+  const [lo, hi] = selBlock(depths);
+  const parentAt = depthsToParents(depths);
+  const hid = hiddenFlags(src.arr);
+  const top = depths[lo] > 0 && terms.every(t => 'top level'.includes(t));
+  const targets = top && !terms.length ? [-1] : [];
+  let more = 0;
+  for (let p = 0; p < seq.length; p++) {
+    if (p >= lo && p <= hi) continue;
+    const title = src.docs[seq[p]].title.toLowerCase();
+    if (!terms.every(t => title.includes(t))) continue;
+    if (targets.length < 100) targets.push(p); else more++;
+  }
+  if (top && terms.length) targets.push(-1);
+  state.orgPick.targets = targets;
+  state.orgPick.active = Math.min(state.orgPick.active, Math.max(0, targets.length - 1));
+  listEl.innerHTML = targets.map((p, k) => {
+    const cls = 'org-opt' + (k === state.orgPick.active ? ' active' : '');
+    const head = '<div class="' + cls + '" id="orgOpt-' + k + '" role="option" aria-selected="' + (k === state.orgPick.active) + '" data-k="' + k + '">';
+    if (p < 0) return head + '<span class="org-opt-t">Top level</span><span class="org-opt-sub">Not under any page</span></div>';
+    const parent = parentAt[p] >= 0 ? src.docs[seq[parentAt[p]]].title : '';
+    return head + '<span class="org-opt-t">' + markTerms(src.docs[seq[p]].title, terms) + (hid[p] ? ' <span class="org-tag">Hidden</span>' : '') + '</span>' +
+      '<span class="org-opt-sub">' + (parent ? 'Under ' + esc(parent) : 'At the top level') + '</span></div>';
+  }).join('') +
+    (more ? '<div class="org-pick-more">' + plural(more, 'more page') + ' match. Keep typing to narrow the list.</div>' : '') +
+    (targets.length ? '' : '<div class="org-pick-more">No page matches “' + esc(input.value.trim()) + '”.</div>');
+  if (targets.length) input.setAttribute('aria-activedescendant', 'orgOpt-' + state.orgPick.active);
+  else input.removeAttribute('aria-activedescendant');
+}
+function paintPick() {
+  const input = document.getElementById('orgPickInput');
+  document.querySelectorAll('#orgPickList .org-opt').forEach(n => {
+    const on = +n.getAttribute('data-k') === state.orgPick.active;
+    n.classList.toggle('active', on);
+    n.setAttribute('aria-selected', String(on));
+  });
+  const opt = document.getElementById('orgOpt-' + state.orgPick.active);
+  if (opt) opt.scrollIntoView({ block: 'nearest' });
+  if (input && opt) input.setAttribute('aria-activedescendant', opt.id);
+}
+function onPickKey(e) {
+  const src = srcById(state.orgSrc);
+  if (!src || !state.orgPick) return;
+  const n = state.orgPick.targets.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!n) return;
+    state.orgPick.active = (state.orgPick.active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+    paintPick();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (n) choosePick(src, state.orgPick.active);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closePicker(true);
+  }
+}
+function choosePick(src, k) {
+  const p = state.orgPick && state.orgPick.targets[k];
+  if (p === undefined) return;
+  closePicker(true);
+  moveSelection(src, p, p < 0 ? 'top' : 'under');
+}
+function closePicker(refocus) {
+  state.orgPick = null;
+  const box = document.getElementById('orgPick');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  if (refocus) focusOrgList();
+}
+
+function onOrgKey(e) {
+  const src = srcById(state.orgSrc);
+  if (!src || !src.arr) return;
+  const k = e.key;
+  const handled = () => { e.preventDefault(); e.stopPropagation(); };
+  if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z') && !e.shiftKey) { handled(); undo(src); return; }
+  if (e.ctrlKey || e.metaKey) return;
+  const jumps = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 };
+  if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown')) {
+    handled();
+    stepSelection(src, k === 'ArrowUp' ? -1 : 1);
+  } else if (k in jumps || k === 'Home' || k === 'End') {
+    handled();
+    const shown = state.orgShown;
+    const at = Math.max(0, shown.indexOf(state.orgFocus));
+    state.orgFocus = shown[k === 'Home' ? 0 : k === 'End' ? shown.length - 1 : Math.max(0, Math.min(shown.length - 1, at + jumps[k]))];
+    if (!e.shiftKey) state.orgAnchor = state.orgFocus;
+    paintOrgSelection();
+    scrollOrgSelection();
+  } else if (k === 'Tab') {
+    handled();
+    shiftSelection(src, e.shiftKey ? -1 : 1);
+  } else if (k === 'ArrowRight' || k === 'ArrowLeft') {
+    handled();
+    arrowFold(src, k === 'ArrowRight');
+  } else if (k === 'm' || k === 'M') {
+    handled();
+    openPicker(src);
+  } else if (k === 'h' || k === 'H' || k === 'Delete') {
+    handled();
+    toggleHidden(src, k === 'Delete');
+  } else if (k === 'Enter') {
+    e.preventDefault();
+    openDoc(src.docs[src.arr.seq[state.orgFocus]].id);
+  } else if (k === 'Escape') {
+    if (state.orgAnchor !== state.orgFocus) {
+      handled();
+      state.orgAnchor = state.orgFocus;
+      paintOrgSelection();
+    } else {
+      const save = document.getElementById('orgSave');
+      if (save) save.focus();
+    }
+  }
+}
+
+function onOrgClick(e) {
+  const src = srcById(state.orgSrc);
+  if (!src || !src.arr) return false;
+  const inPick = e.target.closest('#orgPick');
+  if (state.orgPick && !inPick && !e.target.closest('[data-org="move"]')) closePicker(false);
+  if (inPick) {
+    const opt = e.target.closest('[data-k]');
+    if (opt) choosePick(src, +opt.getAttribute('data-k'));
+    return true;
+  }
+  const b = e.target.closest('button[data-org]');
+  if (b) {
+    const action = b.getAttribute('data-org');
+    if (action === 'fold') { setFold(src, +b.getAttribute('data-p'), b.getAttribute('aria-expanded') === 'true'); focusOrgList(); return true; }
+    if (action === 'collapse-all' || action === 'expand-all') { foldAll(src, action === 'collapse-all'); focusOrgList(); return true; }
+    if (b.hasAttribute('data-p')) {
+      const p = +b.getAttribute('data-p');
+      const [lo, hi] = selRange();
+      if (p < lo || p > hi) state.orgAnchor = state.orgFocus = p;
+    }
+    if (action === 'move') { if (state.orgPick) closePicker(true); else openPicker(src); return true; }
+    if (action === 'save') { saveCollection(src, arrangementOf(src)); return true; }
+    if (action === 'in' || action === 'out') shiftSelection(src, action === 'in' ? 1 : -1);
+    else if (action === 'hide') toggleHidden(src, false);
+    else if (action === 'undo') undo(src);
+    else if (action === 'suggest') suggestStructure(src);
+    else if (action === 'flatten') commit(src, { seq: src.arr.seq, depths: src.arr.seq.map(() => 0), hidden: src.arr.hidden });
+    else if (action === 'discard' && commit(src, src.baseArr)) toast('Changes discarded. Undo brings them back.');
+    focusOrgList();
+    return true;
+  }
+  const row = e.target.closest('.org-row');
+  if (row) {
+    const p = +row.getAttribute('data-p');
+    state.orgFocus = p;
+    if (!e.shiftKey) state.orgAnchor = p;
+    paintOrgSelection();
+    focusOrgList();
+    return true;
+  }
+  return false;
+}
+
+// Dragging pages onto a page puts them under it; dropping on a page's top edge puts them above it.
+function orgDropSpot(e) {
+  const src = srcById(state.orgSrc);
+  const row = state.orgDragging && e.target && e.target.closest ? e.target.closest('.org-row') : null;
+  if (!src || !src.arr || !row) return null;
+  const p = +row.getAttribute('data-p');
+  const [lo, hi] = selBlock(src.arr.depths);
+  if (p >= lo && p <= hi) return null;
+  const r = row.getBoundingClientRect();
+  return { src, row, p, where: e.clientY - r.top < r.height * 0.3 ? 'before' : 'under' };
+}
+function clearDropMarks() {
+  el.overview.querySelectorAll('.drop-before, .drop-under').forEach(n => n.classList.remove('drop-before', 'drop-under'));
+}
+function onOrgDragStart(e) {
+  const row = e.target && e.target.closest ? e.target.closest('.org-row') : null;
+  if (!row || !state.current || !state.current.organize) return;
+  const p = +row.getAttribute('data-p');
+  const [lo, hi] = selRange();
+  if (p < lo || p > hi) { state.orgAnchor = state.orgFocus = p; paintOrgSelection(); }
+  if (state.orgPick) closePicker(false);
+  state.orgDragging = true;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', row.textContent);
+}
+function onOrgDragOver(e) {
+  const spot = orgDropSpot(e);
+  clearDropMarks();
+  if (!spot) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  spot.row.classList.add(spot.where === 'before' ? 'drop-before' : 'drop-under');
+}
+function onOrgDrop(e) {
+  const spot = orgDropSpot(e);
+  clearDropMarks();
+  state.orgDragging = false;
+  if (!spot) return;
+  e.preventDefault();
+  moveSelection(spot.src, spot.p, spot.where);
+  focusOrgList();
+}
+function onOrgDragEnd() {
+  state.orgDragging = false;
+  clearDropMarks();
+}
+
+// ---------- saving and loading a collection's structure file ----------
+// One file per zip, "<zip name>.structure.json", holds its page structure, hidden pages and edited
+// pages. `arr` is the structure to write: the organizer saves its current one, while saving an edit
+// keeps the last saved structure.
+function collectionJson(src, arr) {
+  const used = new Set();
+  const ids = src.docs.map((d, i) => {
+    const want = d.outlineId || 'page-' + (i + 1);
+    let id = want;
+    for (let n = 2; used.has(id); n++) id = want + '-' + n;
+    used.add(id);
+    return id;
+  });
+  const parentAt = depthsToParents(arr.depths);
+  return JSON.stringify({
+    type: 'outline-exporter-structure', version: 1, savedBy: 'Outline Backup Viewer ' + VERSION, savedAt: new Date().toISOString(),
+    collection: { name: src.name },
+    zip: { name: src.zipName, size: src.size },
+    documents: arr.seq.map((i, p) => {
+      const d = src.docs[i];
+      const item = { id: ids[i], title: d.origTitle, parentId: parentAt[p] >= 0 ? ids[arr.seq[parentAt[p]]] : null, path: d.path };
+      if (arr.hidden.has(i)) item.hidden = true;
+      if (d.edit) item.edit = d.edit;
+      return item;
+    })
+  }, null, 2);
+}
+async function writeFile(handle, text) {
+  const writable = await handle.createWritable();
+  await writable.write(text);
+  await writable.close();
+}
+// Saves to the file the structure came from, else next to the zip, else wherever the Save dialog
+// says, else as a download. Returns false if nothing was saved.
+async function saveCollection(src, arr, what) {
+  const name = stripExt(src.zipName) + '.structure.json';
+  const json = collectionJson(src, arr);
+  const saved = async (from, message) => { await collectionSaved(src, json, arr, from); toast(message); return true; };
+  const thing = what || 'the page structure';
+  if (embedded) return saved({ kind: 'browser' }, 'Saved ' + thing + ' in this browser. The web version can’t write files; use the viewer file on your computer for that.');
+  const h = src.structureHandle;
+  if (h && typeof h.createWritable === 'function') {
+    try {
+      let permission = await h.queryPermission({ mode: 'readwrite' });
+      if (permission !== 'granted') permission = await h.requestPermission({ mode: 'readwrite' });
+      if (permission === 'granted') {
+        await writeFile(h, json);
+        const from = src.savedFrom && src.savedFrom.kind !== 'browser' ? src.savedFrom : { kind: 'linked', path: h.name };
+        return saved(from, 'Saved ' + (what ? what + ' in ' : '') + h.name + '.');
+      }
+    } catch (err) { /* save somewhere else below */ }
+  }
+  if (src.dir && state.rootHandle && typeof state.rootHandle.requestPermission === 'function') {
+    try {
+      let permission = await state.rootHandle.queryPermission({ mode: 'readwrite' });
+      if (permission !== 'granted') permission = await state.rootHandle.requestPermission({ mode: 'readwrite' });
+      if (permission === 'granted') {
+        const handle = await src.dir.getFileHandle(name, { create: true });
+        await writeFile(handle, json);
+        src.structureHandle = handle;
+        const folder = dirname(src.path);
+        return saved({ kind: 'file', path: (folder ? folder + '/' : '') + name, sameDir: true }, 'Saved ' + (what ? what + ' in ' : '') + name + ' next to the zip.');
+      }
+    } catch (err) { /* ask where to save it instead */ }
+  }
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const opts = { suggestedName: name, id: 'outline-structure', types: [{ description: 'Page structure', accept: { 'application/json': ['.json'] } }] };
+      if (src.fileHandle) opts.startIn = src.fileHandle;
+      const handle = await window.showSaveFilePicker(opts);
+      await writeFile(handle, json);
+      src.structureHandle = handle;
+      idbSet('structure:' + zipKey(src), handle);
+      return saved({ kind: 'linked', path: handle.name }, 'Saved ' + handle.name + '. Keep it in the folder with ' + src.zipName + ', where Open folder finds it; Save updates this file from now on.');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return false;
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return saved({ kind: 'browser' }, 'Downloaded ' + name + '. This browser remembers the structure; to use it on another computer, keep the file with ' + src.zipName + '.');
+}
+// This browser keeps a copy too, so nothing is lost if the file ends up somewhere else.
+async function collectionSaved(src, json, arr, from) {
+  src.sidecar = JSON.parse(json);
+  src.savedFrom = from;
+  src.savedTime = Date.parse(src.sidecar.savedAt) || Date.now();
+  await writeBrowserCopy(src, src.sidecar, src.savedTime);
+  src.baseFrom = 'saved';
+  if (arr !== src.baseArr) rememberBase(src);
+  markChanged(src, false);
+  if (state.current && state.current.organize && state.orgSrc === src.id) updateOrgBar(src);
+}
+function pickFileWithInput(accept) {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.addEventListener('change', () => resolve((input.files && input.files[0]) || null), { once: true });
+    input.addEventListener('cancel', () => resolve(null), { once: true });
+    input.click();
+  });
+}
+// Uses a structure file the viewer didn't find by itself, and remembers it for this zip: it loads
+// again next time, and Save writes to it.
+async function loadStructureFile(src) {
+  if (!editGuard()) return;
+  let file = null, handle = null;
+  if (!embedded && typeof window.showOpenFilePicker === 'function') {
+    try {
+      const opts = { id: 'outline-structure', types: [{ description: 'Page structure', accept: { 'application/json': ['.json'] } }] };
+      const start = src.structureHandle || src.fileHandle || src.dir;
+      if (start) opts.startIn = start;
+      [handle] = await window.showOpenFilePicker(opts);
+      file = await handle.getFile();
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      handle = null;
+    }
+  }
+  if (!file) file = await pickFileWithInput('.json,application/json');
+  if (!file) return;
+  let json = null;
+  try { json = JSON.parse(await file.text()); } catch (e) { /* reported below */ }
+  if (!json || !Array.isArray(json.documents)) { toast('“' + file.name + '” isn’t a page structure file.'); return; }
+  const layout = structureLayout(src, json);
+  if (!layout) { toast('None of the pages in “' + file.name + '” are in ' + src.zipName + '.'); return; }
+  if (!src.undo) src.undo = [];
+  src.undo.push({ arr: arrangementOf(src), anchor: state.orgAnchor, focus: state.orgFocus });
+  const now = Date.now();
+  src.sidecar = json;
+  src.savedFrom = { kind: 'linked', path: file.name };
+  src.savedTime = now;
+  src.structureHandle = handle;
+  if (handle) idbSet('structure:' + zipKey(src), handle); else idbDel('structure:' + zipKey(src));
+  await writeBrowserCopy(src, json, now);
+  store.del(draftKey(src));
+  store.del(oldKey('draft', src));
+  buildTree(src);
+  updateStatus();
+  renderSidebar();
+  if (state.current && state.current.organize) openOrganizer(src.id); else openCollection(src.id);
+  const listed = json.documents.filter(x => x && typeof x === 'object').length;
+  const nested = src.docs.filter(d => d.parent).length;
+  const hidden = src.docs.length - src.shown;
+  const edited = src.docs.filter(d => d.edit).length;
+  const parts = [plural(nested, 'nested page')];
+  if (hidden) parts.push(hidden + ' hidden');
+  if (edited) parts.push(plural(edited, 'edited page'));
+  const missing = Math.max(0, listed - layout.order.filter((o, i) => o < json.documents.length).length);
+  toast('Loaded ' + file.name + ': ' + parts.join(', ') + '.' + (missing ? ' ' + plural(missing, 'page') + ' in it ' + (missing === 1 ? 'isn’t' : 'aren’t') + ' in this zip.' : ''));
+}
+// Drops unsaved structure changes in favor of the saved file. Undo in Organize pages brings them back.
+function useSaved(src) {
+  if (!src.undo) src.undo = [];
+  src.undo.push({ arr: arrangementOf(src), anchor: state.orgAnchor, focus: state.orgFocus });
+  store.del(draftKey(src));
+  store.del(oldKey('draft', src));
+  src.draftTime = 0;
+  buildTree(src);
+  updateStatus();
+  renderSidebar();
+  openCollection(src.id);
+  toast('Showing the saved structure. To get your unsaved changes back, open Organize pages and press Undo.');
+}
+
+// ---------- exporting an organized copy ----------
+// Writes a new zip: pages nested in folders the way they're organized here (Page.html beside a
+// Page/ folder for its sub-pages, like Outline's own export), edits applied, hidden pages left
+// out, the attachments they use in one _attachments folder, and a _structure.json for the viewer.
+// The original zip is only read.
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function littleEndian(fields) {
+  const size = fields.reduce((n, f) => n + f[0], 0);
+  const bytes = new Uint8Array(size);
+  const view = new DataView(bytes.buffer);
+  let at = 0;
+  for (const [width, value] of fields) {
+    if (width === 2) view.setUint16(at, value, true); else view.setUint32(at, value, true);
+    at += width;
+  }
+  return bytes;
+}
+class ZipWriter {
+  constructor() {
+    this.parts = [];
+    this.central = [];
+    this.offset = 0;
+    const d = new Date();
+    this.time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    this.date = ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  }
+  // data is the stored or deflated bytes (a Blob or Uint8Array).
+  add(name, data, info) {
+    const nameBytes = new TextEncoder().encode(name);
+    const csize = data.size !== undefined ? data.size : data.length;
+    if (this.offset + csize > 0xfffffff0 || this.central.length >= 0xfff0) throw new Error('The export would be larger than 4 GB, which this viewer can’t write.');
+    const common = [[2, 20], [2, 0x0800], [2, info.method], [2, this.time], [2, this.date], [4, info.crc], [4, csize], [4, info.usize], [2, nameBytes.length], [2, 0]];
+    const local = littleEndian([[4, 0x04034b50], ...common]);
+    this.central.push(littleEndian([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, this.offset]]), nameBytes);
+    this.parts.push(local, nameBytes, data);
+    this.offset += local.length + nameBytes.length + csize;
+  }
+  async addText(name, text) {
+    const bytes = new TextEncoder().encode(text);
+    const packed = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    const smaller = packed.length < bytes.length;
+    this.add(name, smaller ? packed : bytes, { method: smaller ? 8 : 0, crc: crc32(bytes), usize: bytes.length });
+  }
+  finish() {
+    const size = this.central.reduce((n, b) => n + b.length, 0);
+    const count = this.central.length / 2;
+    const end = littleEndian([[4, 0x06054b50], [2, 0], [2, 0], [2, count], [2, count], [4, size], [4, this.offset], [2, 0]]);
+    return new Blob([...this.parts, ...this.central, end], { type: 'application/zip' });
+  }
+}
+const fileSafe = s => (String(s).replace(/[\u0000-\u001f<>:"/\\|?*]+/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80).trim() || 'Untitled');
+function relativePath(fromFile, to) {
+  const from = dirname(fromFile).split('/').filter(Boolean);
+  const target = to.split('/');
+  let same = 0;
+  while (same < from.length && same < target.length - 1 && from[same] === target[same]) same++;
+  return [...from.slice(same).map(() => '..'), ...target.slice(same)].map(s => (s === '..' ? s : encodeURIComponent(s))).join('/');
+}
+async function exportZip(src) {
+  if (!editGuard()) return;
+  if (embedded) { toast('This web version can’t save files. Use the viewer file on your computer to export a zip.'); return; }
+  if (typeof window.CompressionStream !== 'function') { toast('This browser can’t write zip files. Use a current version of Edge or Chrome.'); return; }
+  const root = fileSafe(src.name);
+  const name = stripExt(src.zipName) + ' (organized).zip';
+  // Pick where to save first, while the click still counts as the user's.
+  let handle = null;
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const opts = { suggestedName: name, id: 'outline-export', types: [{ description: 'Zip file', accept: { 'application/zip': ['.zip'] } }] };
+      if (src.fileHandle) opts.startIn = src.fileHandle;
+      handle = await window.showSaveFilePicker(opts);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      handle = null;
+    }
+  }
+  // Pages in their organized order, without hidden ones; each gets a name unique among its siblings.
+  const pages = [];
+  const newPath = new Map();
+  const walk = (list, dir) => {
+    const used = new Set();
+    list.slice().sort((a, b) => a.order - b.order).forEach(d => {
+      if (d.hidden || d.error) return;
+      const base = fileSafe(d.title);
+      let stem = base;
+      for (let n = 2; used.has(stem.toLowerCase()); n++) stem = base + ' (' + n + ')';
+      used.add(stem.toLowerCase());
+      const ext = d.kind === 'md' && !d.edit ? '.md' : '.html';
+      newPath.set(d, dir + '/' + stem + ext);
+      pages.push(d);
+      walk(d.children, dir + '/' + stem);
+    });
+  };
+  walk(src.roots, root);
+  if (!pages.length) { toast('There are no pages to export. Every page is hidden.'); return; }
+  const zip = new ZipWriter();
+  const atts = new Map();
+  const attNames = new Set();
+  const same = new Map();
+  const attachmentPath = entry => {
+    if (atts.has(entry)) return atts.get(entry).path;
+    const i = entry.name.lastIndexOf('_attachments/');
+    const tail = i >= 0 ? entry.name.slice(i + 13) : basename(entry.name);
+    // The same file attached to several pages is written once.
+    const key = entry.crc + '|' + entry.usize + '|' + tail.toLowerCase();
+    if (same.has(key)) return same.get(key);
+    let path = root + '/_attachments/' + tail;
+    for (let n = 2; attNames.has(path.toLowerCase()); n++) path = root + '/_attachments/' + n + '-' + tail;
+    attNames.add(path.toLowerCase());
+    atts.set(entry, { path });
+    same.set(key, path);
+    return path;
+  };
+  // Points a page's link or image at the exported copy of what it used, else leaves it as it was.
+  const retarget = (d, raw) => {
+    const value = String(raw || '').trim();
+    if (!value || value.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('//')) return null;
+    const entry = d.src.byPath.get(resolvePath(dirname(d.path), value));
+    if (!entry) return null;
+    const hash = value.includes('#') ? value.slice(value.indexOf('#')) : '';
+    const target = d.src.docByEntry.get(entry);
+    if (target) return newPath.has(target) ? relativePath(newPath.get(d), newPath.get(target)) + hash : null;
+    return relativePath(newPath.get(d), attachmentPath(entry)) + hash;
+  };
+  try {
+    for (let k = 0; k < pages.length; k++) {
+      const d = pages[k];
+      el.status.textContent = 'Exporting page ' + (k + 1) + ' of ' + pages.length + '…';
+      let text;
+      if (d.kind === 'md' && !d.edit) {
+        text = (await (await readEntry(src.file, d.entry)).text())
+          .replace(/(\]\()([^)\s]+)(\))/g, (m, a, ref, b) => { const r = retarget(d, ref); return r ? a + r + b : m; })
+          .replace(/(\bsrc=")([^"]+)(")/g, (m, a, ref, b) => { const r = retarget(d, ref); return r ? a + r + b : m; });
+      } else {
+        const html = d.edit ? d.edit.html : await (await readEntry(src.file, d.entry)).text();
+        const doc = parser.parseFromString(html, 'text/html');
+        doc.querySelectorAll('img[src], source[src], video[src], audio[src], a[href], link[href]').forEach(node => {
+          const attr = node.hasAttribute('src') ? 'src' : 'href';
+          const r = retarget(d, node.getAttribute(attr));
+          if (r) node.setAttribute(attr, r);
+        });
+        text = '<!doctype html>\n' + doc.documentElement.outerHTML;
+      }
+      await zip.addText(newPath.get(d), text);
+    }
+    let n = 0;
+    for (const [entry, att] of atts) {
+      el.status.textContent = 'Copying attachment ' + (++n) + ' of ' + atts.size + '…';
+      if (entry.flags & 1) continue;
+      zip.add(att.path, await entryData(src.file, entry), { method: entry.method, crc: entry.crc, usize: entry.usize });
+    }
+    const ids = new Map(pages.map((d, i) => [d, d.outlineId || 'page-' + (i + 1)]));
+    await zip.addText(root + '/_structure.json', JSON.stringify({
+      type: 'outline-exporter-structure', version: 1, exportedBy: 'Outline Backup Viewer ' + VERSION, exportedAt: new Date().toISOString(),
+      collection: { name: src.name },
+      documents: pages.map(d => {
+        let parent = d.parent;
+        while (parent && !newPath.has(parent)) parent = parent.parent;
+        return { id: ids.get(d), title: d.title, parentId: parent ? ids.get(parent) : null, path: newPath.get(d) };
+      })
+    }, null, 2));
+    const blob = zip.finish();
+    el.status.textContent = 'Saving ' + name + '…';
+    if (handle) {
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
+    const hidden = src.docs.length - src.shown;
+    toast('Exported ' + plural(pages.length, 'page') + ' and ' + plural(atts.size, 'attachment') + ' to ' + (handle ? handle.name : name) + '.' + (hidden ? ' ' + hidden + ' hidden ' + (hidden === 1 ? 'page was' : 'pages were') + ' left out.' : '') + ' The original zip isn’t changed.');
+  } catch (err) {
+    toast('The export didn’t finish: ' + ((err && err.message) || err));
+  } finally {
+    updateStatus();
+  }
+}
+
+let markedPromise = null;
+function loadMarked() {
+  if (window.marked && typeof window.marked.parse === 'function') return Promise.resolve(true);
+  if (!markedPromise) {
+    markedPromise = (async () => {
+      for (const url of MARKED_URLS) {
+        const ok = await new Promise(resolve => {
+          const s = document.createElement('script');
+          s.src = url;
+          s.onload = () => resolve(!!(window.marked && typeof window.marked.parse === 'function'));
+          s.onerror = () => { s.remove(); resolve(false); };
+          document.head.appendChild(s);
+        });
+        if (ok) return true;
+      }
+      markedPromise = null;
+      return false;
+    })();
+  }
+  return markedPromise;
+}
+async function markdownPage(md, title) {
+  let body = md.replace(FRONT_MATTER, '');
+  const heading = body.match(/^\s*#[ \t]+(.+?)[ \t#]*(?:\r?\n|$)/);
+  if (heading && heading[1].trim() === title) body = body.slice(heading[0].length);
+  const ok = await loadMarked();
+  const inner = ok
+    ? window.marked.parse(body)
+    : '<p><em>The Markdown formatter couldn\'t be loaded (it needs an internet connection), so this document is shown as plain text.</em></p><pre style="white-space:pre-wrap">' + esc(body) + '</pre>';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + DOC_CSS + '</style></head><body><h1>' + esc(title) + '</h1>' + inner + '</body></html>';
+}
+function messagePage(title, message) {
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><style>' + DOC_CSS + '</style></head><body><h1>' + esc(title) + '</h1><p>' + esc(message) + '</p></body></html>';
+}
+
+// The viewer rewrites links and images to read from the zip. It notes each original value
+// (data-obv-orig-*, or data-obv-new-* for attributes it added) so an edited page saves as it was.
+function keepOriginal(node, attr) {
+  if (node.hasAttribute('data-obv-orig-' + attr) || node.hasAttribute('data-obv-new-' + attr)) return;
+  if (node.hasAttribute(attr)) node.setAttribute('data-obv-orig-' + attr, node.getAttribute(attr));
+  else node.setAttribute('data-obv-new-' + attr, '');
+}
+async function rewriteRefs(doc, d, urls) {
+  const baseDir = dirname(d.path);
+  const made = new Map();
+  const nodes = doc.querySelectorAll('img[src], source[src], video[src], audio[src], a[href], link[href]');
+  for (const node of nodes) {
+    const attr = node.hasAttribute('src') ? 'src' : 'href';
+    const raw = (node.getAttribute(attr) || '').trim();
+    const isLink = node.tagName === 'A';
+    if (!raw || raw.startsWith('#')) continue;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) {
+      if (isLink) { keepOriginal(node, 'rel'); node.setAttribute('rel', 'noopener noreferrer'); }
+      continue;
+    }
+    const entry = d.src.byPath.get(resolvePath(baseDir, raw));
+    if (!entry) {
+      if (isLink) node.setAttribute('data-obv-missing', '');
+      else if (node.tagName === 'IMG') await replaceMissingImage(doc, node, d.src, raw);
+      continue;
+    }
+    const linkedDoc = isLink && d.src.docByEntry.get(entry);
+    if (linkedDoc) { node.setAttribute('data-obv-doc', linkedDoc.id); continue; }
+    try {
+      let url = made.get(entry);
+      if (!url) {
+        const blob = await readEntry(d.src.file, entry);
+        url = URL.createObjectURL(new Blob([blob], { type: MIME[extOf(entry.name)] || 'application/octet-stream' }));
+        made.set(entry, url);
+        urls.push(url);
+      }
+      keepOriginal(node, attr);
+      node.setAttribute(attr, url);
+      if (isLink) {
+        node.setAttribute('data-obv-att', '');
+        if (embedded) node.setAttribute('data-obv-local-only', '');
+        else if (OPEN_IN_TAB.has(extOf(entry.name))) { keepOriginal(node, 'target'); keepOriginal(node, 'rel'); node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener'); }
+        else { keepOriginal(node, 'download'); node.setAttribute('download', basename(entry.name)); }
+      }
+    } catch (err) {
+      /* leave the reference as it was */
+    }
+  }
+}
+// When an attachment failed to download, the exporter left the Outline link in place
+// and saved a <id>.txt note with the reason next to the other attachments.
+async function replaceMissingImage(doc, img, src, raw) {
+  let reason = '';
+  const m = raw.match(/attachments\.redirect\?id=([0-9a-f-]{36})/i);
+  if (m) {
+    const want = m[1].toLowerCase() + '.txt';
+    const stub = src.entries.find(e => inAttachments(e.name) && basename(e.name).toLowerCase() === want);
+    if (stub) {
+      try { reason = (await (await readEntry(src.file, stub)).text()).replace(/^Attachment\s+\S+\s*/i, '').trim(); } catch (e) { /* no reason available */ }
+    }
+  }
+  const alt = (img.getAttribute('alt') || '').trim();
+  const box = doc.createElement('span');
+  box.className = 'obv-missing-img';
+  box.setAttribute('data-obv-orig-html', img.outerHTML);
+  box.textContent = 'Image not in this backup' + (alt ? ': ' + alt : '') + (reason ? ' (' + reason + ')' : '');
+  img.replaceWith(box);
+}
+function prepareDoc(doc) {
+  let head = doc.head;
+  if (!head) { head = doc.createElement('head'); doc.documentElement.insertBefore(head, doc.body); }
+  const base = doc.createElement('base');
+  base.setAttribute('target', '_blank');
+  base.setAttribute('data-obv-added', '');
+  head.insertBefore(base, head.firstChild);
+  const style = doc.createElement('style');
+  style.setAttribute('data-obv-added', '');
+  style.textContent = (doc.querySelector('style, link[rel~="stylesheet"]') ? '' : DOC_CSS) + VIEWER_DOC_CSS;
+  head.appendChild(style);
+}
+function highlightDoc(doc, terms) {
+  if (!doc.body) return 0;
+  const re = new RegExp(terms.map(escRe).join('|'), 'gi');
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
+  });
+  const textNodes = [];
+  while (walker.nextNode()) textNodes.push(walker.currentNode);
+  let count = 0;
+  for (const node of textNodes) {
+    const text = node.nodeValue;
+    re.lastIndex = 0;
+    if (!re.test(text)) continue;
+    re.lastIndex = 0;
+    const frag = doc.createDocumentFragment();
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      if (m.index > last) frag.appendChild(doc.createTextNode(text.slice(last, m.index)));
+      const mark = doc.createElement('mark');
+      mark.className = 'obv-hit';
+      mark.textContent = m[0];
+      frag.appendChild(mark);
+      last = m.index + m[0].length;
+      count++;
+    }
+    if (last < text.length) frag.appendChild(doc.createTextNode(text.slice(last)));
+    node.parentNode.replaceChild(frag, node);
+  }
+  return count;
+}
+
+async function openDoc(id) {
+  const d = state.docs.get(id);
+  if (!d || !editGuard()) return;
+  state.current = { type: 'doc', id };
+  if (!d.src.example) store.set('lastDoc', id);
+  state.openColls.add(d.src.path);
+  saveOpen();
+  for (let p = d.parent; p; p = p.parent) state.openDocs.add(p.id);
+  renderSidebar();
+  scrollCurrentIntoView();
+  renderCrumbs();
+  showReaderView();
+  el.overview.hidden = true;
+  el.frame.hidden = false;
+  const token = ++state.renderToken;
+  el.loading.hidden = false;
+  const urls = [];
+  let html, hits = 0;
+  try {
+    if (d.error) throw new Error(d.error);
+    const source = d.edit ? d.edit.html
+      : d.kind === 'md' ? await markdownPage(await (await readEntry(d.src.file, d.entry)).text(), d.title)
+        : await (await readEntry(d.src.file, d.entry)).text();
+    const doc = parser.parseFromString(source, 'text/html');
+    await rewriteRefs(doc, d, urls);
+    prepareDoc(doc);
+    if (state.terms.length) hits = highlightDoc(doc, state.terms);
+    html = '<!doctype html>' + doc.documentElement.outerHTML;
+  } catch (err) {
+    html = messagePage(d.title, 'This document couldn’t be opened. ' + (err instanceof ZipError ? zipErrorText(err) : ((err && err.message) || '')));
+  }
+  if (token !== state.renderToken) { urls.forEach(u => URL.revokeObjectURL(u)); return; }
+  const old = state.urls;
+  state.urls = urls;
+  state.pendingHit = hits > 0;
+  state.loadingId = d.error ? '' : id;
+  el.frame.srcdoc = html;
+  el.loading.hidden = true;
+  old.forEach(u => URL.revokeObjectURL(u));
+}
+function currentDoc() { return state.current && state.current.type === 'doc' ? state.docs.get(state.current.id) : null; }
+
+// ---------- editing pages ----------
+// Edits are saved with the page structure, in the zip's .structure.json file and in this browser,
+// so the zip itself never changes. Saving an edit keeps the last saved structure, so unsaved
+// changes in Organize pages stay unsaved.
+function updateDocTools() {
+  const d = currentDoc();
+  const show = !!d && !d.error && !state.edit;
+  el.docTools.hidden = !show;
+  el.revertBtn.hidden = !(show && d.edit);
+  if (el.revertBtn.classList.contains('armed')) { el.revertBtn.classList.remove('armed'); el.revertBtn.innerHTML = el.revertBtn.dataset.label; }
+}
+function frameDoc() {
+  try { return el.frame.contentDocument; } catch (e) { return null; }
+}
+function startEdit() {
+  const d = currentDoc();
+  const doc = frameDoc();
+  if (!d || d.error || state.edit || !doc || !doc.body || state.shownId !== d.id) return;
+  doc.querySelectorAll('mark.obv-hit').forEach(m => m.replaceWith(doc.createTextNode(m.textContent)));
+  doc.body.normalize();
+  doc.documentElement.classList.add('obv-editing');
+  doc.body.contentEditable = 'true';
+  doc.body.spellcheck = true;
+  state.edit = { id: d.id, dirty: false };
+  el.app.classList.add('editing');
+  el.editBar.hidden = false;
+  updateEditState();
+  updateDocTools();
+  el.frame.contentWindow.focus();
+  doc.body.focus();
+}
+function stopEdit() {
+  state.edit = null;
+  el.app.classList.remove('editing');
+  el.editBar.hidden = true;
+  updateDocTools();
+}
+function updateEditState() {
+  const dirty = !!(state.edit && state.edit.dirty);
+  el.editState.textContent = dirty ? 'Not saved' : 'Editing';
+  el.editState.classList.toggle('dirty', dirty);
+}
+function markEditDirty() {
+  if (!state.edit || state.edit.dirty) return;
+  state.edit.dirty = true;
+  updateEditState();
+}
+// Views that would leave a page with unsaved edits wait until it's saved or cancelled.
+function editGuard() {
+  if (!state.edit) return true;
+  if (state.edit.dirty) {
+    toast('Save or cancel your changes to this page first.');
+    el.editSave.focus();
+    return false;
+  }
+  stopEdit();
+  return true;
+}
+function editCommand(cmd) {
+  const doc = frameDoc();
+  if (!state.edit || !doc) return;
+  el.frame.contentWindow.focus();
+  const block = { h2: 'h2', h3: 'h3', p: 'p' }[cmd];
+  if (block) doc.execCommand('formatBlock', false, block);
+  else if (cmd === 'ul') doc.execCommand('insertUnorderedList');
+  else if (cmd === 'ol') doc.execCommand('insertOrderedList');
+  else if (cmd === 'link') {
+    const url = window.prompt('Link address', 'https://');
+    el.frame.contentWindow.focus();
+    if (url && url.trim() && url.trim() !== 'https://') doc.execCommand('createLink', false, url.trim());
+  } else doc.execCommand(cmd);
+  markEditDirty();
+}
+// The page as it should be saved: without the viewer's additions, with its own links and images.
+function cleanEditedHtml(doc) {
+  const root = doc.documentElement.cloneNode(true);
+  root.classList.remove('obv-editing');
+  if (!root.getAttribute('class')) root.removeAttribute('class');
+  root.querySelectorAll('[data-obv-added]').forEach(n => n.remove());
+  root.querySelectorAll('mark.obv-hit').forEach(m => m.replaceWith(doc.createTextNode(m.textContent)));
+  root.querySelectorAll('[data-obv-orig-html]').forEach(n => {
+    const tpl = doc.createElement('template');
+    tpl.innerHTML = n.getAttribute('data-obv-orig-html');
+    n.replaceWith(tpl.content);
+  });
+  root.querySelectorAll('*').forEach(n => {
+    for (const a of Array.from(n.attributes)) {
+      if (!a.name.startsWith('data-obv-')) continue;
+      if (a.name.startsWith('data-obv-orig-')) n.setAttribute(a.name.slice(14), a.value);
+      else if (a.name.startsWith('data-obv-new-')) n.removeAttribute(a.name.slice(13));
+      n.removeAttribute(a.name);
+    }
+  });
+  const body = root.querySelector('body');
+  if (body) { body.removeAttribute('contenteditable'); body.removeAttribute('spellcheck'); }
+  const h1 = body && body.querySelector('h1');
+  const title = root.querySelector('title');
+  if (title && h1) title.textContent = h1.textContent.replace(/\s+/g, ' ').trim();
+  return '<!doctype html>\n' + root.outerHTML;
+}
+async function saveEdit() {
+  const d = state.edit && state.docs.get(state.edit.id);
+  const doc = frameDoc();
+  if (!d || !doc || !doc.body) return;
+  const h1 = doc.body.querySelector('h1');
+  const title = (h1 ? h1.textContent : '').replace(/\s+/g, ' ').trim() || d.title;
+  const before = d.edit;
+  setEdit(d, { title, html: cleanEditedHtml(doc), editedAt: new Date().toISOString() });
+  el.editSave.disabled = true;
+  const ok = await saveCollection(d.src, d.src.baseArr, 'your changes to “' + d.title + '”').catch(() => false);
+  el.editSave.disabled = false;
+  if (!ok) { setEdit(d, before); return; }
+  stopEdit();
+  sortTree(d.src);
+  openDoc(d.id);
+}
+function cancelEdit() {
+  const id = state.edit && state.edit.id;
+  stopEdit();
+  if (id) openDoc(id);
+}
+async function revertEdit() {
+  const d = currentDoc();
+  if (!d || !d.edit) return;
+  const before = d.edit;
+  setEdit(d, null);
+  const ok = await saveCollection(d.src, d.src.baseArr, 'the original “' + d.title + '”').catch(() => false);
+  if (!ok) { setEdit(d, before); updateDocTools(); return; }
+  sortTree(d.src);
+  openDoc(d.id);
+}
+
+// Outline links look like /doc/<title-slug>-<10 character id>.
+function findLinkedDoc(href, preferSrc) {
+  const m = href.match(/\/doc\/([^/?#]+)/);
+  if (!m) return null;
+  const key = alnum(decodeSafe(m[1]).replace(/-[A-Za-z0-9]{10}$/, ''));
+  if (key.length < 3) return null;
+  let best = null, bestScore = -1;
+  for (const d of state.docs.values()) {
+    if (!d.slugKey) d.slugKey = alnum(d.title);
+    if (!d.slugKey.startsWith(key)) continue;
+    const score = (d.slugKey === key ? 2 : 1) + (d.src === preferSrc ? 4 : 0);
+    if (score > bestScore) { best = d; bestScore = score; }
+  }
+  return best;
+}
+
+function onFrameClick(e) {
+  if (state.edit) return;
+  const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a) return;
+  if (a.hasAttribute('data-obv-local-only')) {
+    e.preventDefault();
+    toast('Attachments can’t be opened in this web version. Save Outline-Backup-Viewer.html and open it from your computer to open them.');
+    return;
+  }
+  if (a.hasAttribute('data-obv-att')) return;
+  const href = a.getAttribute('href') || '';
+  if (a.hasAttribute('data-obv-doc')) { e.preventDefault(); openDoc(a.getAttribute('data-obv-doc')); return; }
+  if (href.startsWith('#')) {
+    e.preventDefault();
+    const id = decodeSafe(href.slice(1));
+    const target = id && (a.ownerDocument.getElementById(id) || a.ownerDocument.getElementsByName(id)[0]);
+    if (target) target.scrollIntoView({ block: 'start' });
+    return;
+  }
+  const cur = currentDoc();
+  const linked = findLinkedDoc(href, cur && cur.src);
+  if (linked) { e.preventDefault(); openDoc(linked.id); return; }
+  if (a.hasAttribute('data-obv-missing')) {
+    e.preventDefault();
+    toast(/attachments\.redirect/i.test(href) ? 'That attachment wasn’t included in this backup.' : 'That link goes to a page that isn’t in the loaded backups.');
+  }
+}
+
+// ---------- search & sort ----------
+let searchTimer = 0, reHighlightTimer = 0;
+function applySearch() {
+  const q = el.search.value.trim();
+  if (q === state.query) return;
+  state.query = q;
+  state.terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  renderSidebar();
+  el.tree.scrollTop = 0;
+  clearTimeout(reHighlightTimer);
+  const cur = currentDoc();
+  if (cur && !state.edit) reHighlightTimer = setTimeout(() => { const c = currentDoc(); if (c && !state.edit) openDoc(c.id); }, 300);
+}
+function setSort(mode) {
+  if (state.sort === mode) return;
+  state.sort = mode;
+  store.set('sort', mode);
+  el.sortOutline.setAttribute('aria-pressed', String(mode === 'outline'));
+  el.sortAz.setAttribute('aria-pressed', String(mode === 'az'));
+  state.sources.forEach(sortTree);
+  renderSidebar();
+  if (state.current && state.current.type === 'coll' && !state.current.organize) openCollection(state.current.src);
+}
+
+// ---------- events ----------
+el.openFolder.addEventListener('click', pickFolder);
+el.addZips.addEventListener('click', pickZips);
+el.reopen.addEventListener('click', reopenLibrary);
+el.brand.addEventListener('click', () => { if (editGuard()) { openLibrary(); showReaderView(); } });
+el.back.addEventListener('click', () => { el.app.dataset.view = 'list'; });
+el.prev.addEventListener('click', () => step(-1));
+el.next.addEventListener('click', () => step(1));
+el.editBtn.addEventListener('click', startEdit);
+el.revertBtn.addEventListener('click', () => confirmClick(el.revertBtn, 'Click again to revert', revertEdit));
+el.editSave.addEventListener('click', saveEdit);
+el.editCancel.addEventListener('click', cancelEdit);
+el.editBar.addEventListener('mousedown', e => { if (e.target.closest('[data-cmd]')) e.preventDefault(); });
+el.editBar.addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b) editCommand(b.getAttribute('data-cmd')); });
+window.addEventListener('beforeunload', e => { if (state.edit && state.edit.dirty) { e.preventDefault(); e.returnValue = ''; } });
+el.sortOutline.addEventListener('click', () => setSort('outline'));
+el.sortAz.addEventListener('click', () => setSort('az'));
+
+el.pickFolder.addEventListener('change', () => {
+  const files = Array.from(el.pickFolder.files || []);
+  el.pickFolder.value = '';
+  if (!files.length) return;
+  const root = (files[0].webkitRelativePath || '').split('/')[0];
+  const cut = root ? root.length + 1 : 0;
+  const items = files.filter(f => isLoadable(f.name)).map(f => ({ path: (f.webkitRelativePath || f.name).slice(cut) || f.name, getFile: async () => f }));
+  loadItems(items, { label: root || 'Selected folder' });
+});
+el.pickZips.addEventListener('change', () => {
+  const files = Array.from(el.pickZips.files || []);
+  el.pickZips.value = '';
+  if (files.length) addFiles(files);
+});
+
+el.search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(applySearch, 150); });
+el.search.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    clearTimeout(searchTimer);
+    applySearch();
+    if (state.results.length) openDoc(state.results[0].id);
+  } else if (e.key === 'Escape') {
+    if (el.search.value) { e.preventDefault(); el.search.value = ''; clearTimeout(searchTimer); applySearch(); }
+    else el.search.blur();
+  }
+});
+
+el.tree.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || !el.tree.contains(b)) return;
+  if (b.hasAttribute('data-toggle-coll')) {
+    const src = srcById(b.getAttribute('data-toggle-coll'));
+    if (!src) return;
+    if (state.openColls.has(src.path)) state.openColls.delete(src.path); else state.openColls.add(src.path);
+    saveOpen();
+    renderSidebar();
+  } else if (b.hasAttribute('data-toggle-doc')) {
+    const id = b.getAttribute('data-toggle-doc');
+    if (state.openDocs.has(id)) state.openDocs.delete(id); else state.openDocs.add(id);
+    renderSidebar();
+  } else if (b.hasAttribute('data-coll')) {
+    openCollection(b.getAttribute('data-coll'));
+  } else if (b.hasAttribute('data-doc')) {
+    openDoc(b.getAttribute('data-doc'));
+  }
+});
+function onNavClick(e) {
+  if (state.current && state.current.organize && el.overview.contains(e.target) && onOrgClick(e)) return;
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.hasAttribute('data-doc')) openDoc(b.getAttribute('data-doc'));
+  else if (b.hasAttribute('data-coll')) openCollection(b.getAttribute('data-coll'));
+  else if (b.getAttribute('data-action') === 'open-folder') pickFolder();
+  else if (b.getAttribute('data-action') === 'reopen') reopenLibrary();
+  else if (b.getAttribute('data-action') === 'example') loadExample();
+  else if (b.getAttribute('data-action') === 'organize') openOrganizer(b.getAttribute('data-src'));
+  else if (b.getAttribute('data-action') === 'load-structure') { const src = srcById(b.getAttribute('data-src')); if (src) loadStructureFile(src); }
+  else if (b.getAttribute('data-action') === 'use-saved') { const src = srcById(b.getAttribute('data-src')); if (src) useSaved(src); }
+  else if (b.getAttribute('data-action') === 'unremove') showRemoved();
+  else if (b.getAttribute('data-action') === 'export') { const src = srcById(b.getAttribute('data-src')); if (src) exportZip(src); }
+  else if (b.getAttribute('data-action') === 'remove') {
+    const src = srcById(b.getAttribute('data-src'));
+    if (src) confirmClick(b, b.classList.contains('lib-x') ? 'Remove?' : 'Click again to remove', () => removeCollection(src));
+  }
+}
+el.overview.addEventListener('click', onNavClick);
+el.crumbs.addEventListener('click', onNavClick);
+el.overview.addEventListener('keydown', e => {
+  if (e.target.id === 'orgList') onOrgKey(e);
+  else if (e.target.id === 'orgPickInput') onPickKey(e);
+});
+el.overview.addEventListener('input', e => {
+  if (e.target.id !== 'orgPickInput' || !state.orgPick) return;
+  state.orgPick.active = 0;
+  renderPick(srcById(state.orgSrc));
+});
+el.overview.addEventListener('dragstart', onOrgDragStart);
+el.overview.addEventListener('dragover', onOrgDragOver);
+el.overview.addEventListener('dragleave', clearDropMarks);
+el.overview.addEventListener('drop', onOrgDrop);
+el.overview.addEventListener('dragend', onOrgDragEnd);
+
+el.frame.addEventListener('load', () => {
+  let doc = null;
+  try { doc = el.frame.contentDocument; } catch (e) { return; }
+  if (!doc || !doc.body) return;
+  state.shownId = state.loadingId;
+  updateDocTools();
+  doc.addEventListener('click', onFrameClick);
+  doc.addEventListener('input', markEditDirty);
+  doc.addEventListener('keydown', e => {
+    if (state.edit) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); saveEdit(); }
+      return;
+    }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); el.search.focus(); el.search.select(); }
+  });
+  if (state.pendingHit) {
+    state.pendingHit = false;
+    const m = doc.querySelector('mark.obv-hit');
+    if (m) m.scrollIntoView({ block: 'center' });
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const a = document.activeElement;
+  const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable);
+  if (e.key === '/' && !typing) { e.preventDefault(); el.search.focus(); el.search.select(); return; }
+  if (typing || (a && a.id === 'orgList')) return;
+  if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); step(-1); }
+});
+
+let dragDepth = 0;
+const hasFiles = e => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragDepth++; el.drop.hidden = false; });
+window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) el.drop.hidden = true; });
+window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+window.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  el.drop.hidden = true;
+  handleDrop(e.dataTransfer);
+});
+
+// ---------- start ----------
+// Errors are shown on the page, so the viewer never just sits there saying Loading.
+function showProblem(err) {
+  const message = (err && err.message) || String(err || 'Unknown error');
+  const stack = String((err && err.stack) || '').split('\n').slice(0, 4).join('\n');
+  state.loading = false;
+  el.brandSub.textContent = 'Something went wrong';
+  el.status.textContent = 'Something went wrong. Details are on the right.';
+  showReaderView();
+  showOverview('<div class="ov"><div class="eyebrow">Problem</div><h1>The viewer hit an error</h1>' +
+    '<p class="note">' + esc(message) + '</p>' +
+    '<p>Try opening your folder again. If it keeps happening, send a screenshot of this page.</p>' +
+    '<div class="ov-actions"><button type="button" class="btn primary" data-action="open-folder">Open folder</button><button type="button" class="btn" data-action="example">Show the example</button></div>' +
+    (stack ? '<pre class="path" style="white-space:pre-wrap">' + esc(stack) + '</pre>' : '') +
+    '<p class="path">Outline Backup Viewer ' + esc(VERSION) + ' · ' + esc(navigator.userAgent) + '</p></div>');
+}
+window.addEventListener('error', e => { if (state.started === false) showProblem(e.error || e.message); else toast('Error: ' + ((e.error && e.error.message) || e.message)); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r && r.name === 'AbortError') return; if (state.started === false) showProblem(r); else toast('Error: ' + ((r && r.message) || r)); });
+async function init() {
+  state.started = false;
+  el.sortOutline.setAttribute('aria-pressed', String(state.sort === 'outline'));
+  el.sortAz.setAttribute('aria-pressed', String(state.sort === 'az'));
+  if (typeof window.DecompressionStream !== 'function') {
+    el.openFolder.disabled = el.addZips.disabled = true;
+    el.brandSub.textContent = 'Unsupported browser';
+    showOverview('<div class="ov"><div class="eyebrow">Browser</div><h1>This browser can’t open zip files</h1><p class="note">Open this page in a current version of Microsoft Edge, Google Chrome, or Firefox.</p></div>');
+    return;
+  }
+  try {
+    if (canPickDir) {
+      const lib = await readLibrary();
+      if (lib.folder || lib.zips.length) {
+        el.brandSub.textContent = 'Starting';
+        walkCount = 0;
+        el.status.textContent = 'Looking for your backups…';
+        showOverview('<div class="ov"><div class="eyebrow">Starting</div><h1>Opening your backups</h1>' +
+          '<p>Reading ' + esc(lib.folder ? '“' + lib.folder.name + '”' : 'the zips you added') + '. A large folder can take a moment; progress shows at the bottom left.</p>' +
+          '<div class="ov-actions"><button type="button" class="btn" data-action="open-folder">Open a different folder</button><button type="button" class="btn" data-action="example">Show the example instead</button></div></div>');
+      }
+      const found = await libraryItems(false);
+      if (await loadLibrary(found)) return;
+      if (found.waiting.length) { showWelcomeBack(found); return; }
+    }
+    await loadExample();
+  } catch (err) {
+    showProblem(err);
+  }
+}
+// Browsers ask again before a page reads files it used before, unless the visitor chose to allow
+// it on every visit, so returning visitors get that one click up front.
+function showWelcomeBack(lib) {
+  state.label = '';
+  el.brandSub.textContent = 'Backups';
+  renderSidebar();
+  renderCrumbs();
+  updateReopen();
+  el.status.textContent = 'Reopen to load your backups.';
+  const folder = lib.waiting.find(h => h.kind === 'directory');
+  const zips = lib.waiting.filter(h => h.kind === 'file');
+  const what = [folder ? 'the folder “' + esc(folder.name) + '”' : '', zips.length === 1 ? '“' + esc(zips[0].name) + '”' : zips.length ? plural(zips.length, 'zip file') : ''].filter(Boolean).join(' and ');
+  const here = viewerFolder();
+  showOverview('<div class="ov"><div class="eyebrow">Welcome back</div><h1>Reopen your backups</h1>' +
+    '<p>Last time you had ' + what + ' open. Your browser asks before this page reads ' + (lib.waiting.length === 1 ? 'it' : 'them') + ' again, so loading your backups takes one click. Saved page structures and edits load with them.</p>' +
+    '<div class="ov-actions"><button type="button" class="btn primary" data-action="reopen">Reopen</button><button type="button" class="btn" data-action="open-folder">Open a different folder</button></div>' +
+    '<p class="note info">If your browser offers <strong>Allow on every visit</strong>, choose it, and the viewer opens your backups by itself next time.</p>' +
+    (here ? '<p class="path">This viewer file is in ' + esc(here) + '</p>' : '') +
+    '<p><button type="button" class="org-link" data-action="example">Show the example instead</button></p></div>');
+}
+function viewerFolder() {
+  if (location.protocol !== 'file:') return '';
+  let p = decodeSafe(location.pathname);
+  p = p.slice(0, p.lastIndexOf('/'));
+  if (location.host) return '\\\\' + location.host + p.replace(/\//g, '\\');
+  return /^\/[A-Za-z]:/.test(p) ? p.slice(1).replace(/\//g, '\\') : p;
+}
+init().finally(() => { state.started = true; });
+})();
+</script>
+</body>
+</html>

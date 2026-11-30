@@ -1,0 +1,4 @@
+node_modules/
+logs/
+profile.json
+.env
