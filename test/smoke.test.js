@@ -235,4 +235,16 @@ test('README version matches package.json', () => {
   assert.ok(line, 'README needs a "**Version:** x.y.z" line');
   assert.equal(line[1], version, 'bump the README Version line together with package.json');
   assert.ok(readme.includes(`### ${version}`), `add a "### ${version}" changelog entry to the README`);
+  const viewer = fs.readFileSync(path.join(root, 'tools', 'Outline-Backup-Viewer.html'), 'utf8');
+  const v = viewer.match(/^const VERSION = '(\d+\.\d+\.\d+)';$/m);
+  assert.ok(v, 'the viewer needs its VERSION constant');
+  assert.equal(v[1], version, 'run npm run sync-version so the viewer shows the package.json version');
+});
+
+test('exporter page shows the package.json version beside its name', async () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  const config = await (await fetch(`http://127.0.0.1:${serverPort}/api/config`)).json();
+  assert.equal(config.version, version);
+  const html = await (await fetch(`http://127.0.0.1:${serverPort}/`)).text();
+  assert.match(html, /Outline Export Studio <span[^>]*id="appVersion"/);
 });

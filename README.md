@@ -317,16 +317,27 @@ patched release, because `archiver` 7 still asks for a vulnerable one.
 
 ## Versioning
 
-The version lives in two places only: `version` in `package.json` and the **Version** line at the top
-of this README. No file name or source file carries a version; the exporter page reads it from
-`package.json`. Every change pushed to `main` bumps both, using [semantic versioning](https://semver.org/):
+`version` in `package.json` is the single source of truth. It is shown in three places:
+- the **Version** line at the top of this README;
+- beside the name at the top of the exporter page (read from the server at runtime);
+- beside the name at the top of the Backup Viewer (its `VERSION` constant).
+
+No file name carries a version. Every change pushed to `main` bumps the version, using
+[semantic versioning](https://semver.org/):
 
 - **patch** (1.0.**1**): fixes that change no behaviour you rely on;
 - **minor** (1.**1**.0): new features or options, still compatible;
 - **major** (**2**.0.0): changes that break existing exports, scripts or settings.
 
-Add a line to the changelog below, and tag the merge commit `v<version>` (for example `v1.0.0`).
-`npm test` fails if the README and `package.json` disagree.
+To release:
+1. Run `npm version patch` (or `minor` / `major`). This updates `package.json`, the README line and
+   the viewer, commits, and creates the `v<version>` tag. `npm run sync-version` does the copying
+   alone if you change `package.json` by hand.
+2. Add a `### <version>` entry to the changelog below.
+3. Push the commit and the tag.
+
+`npm test` fails if the README, the viewer and `package.json` disagree, or the changelog entry is
+missing.
 
 ## Changelog
 
@@ -335,6 +346,7 @@ First public release.
 - Exporter: native and fallback exports (Markdown, HTML, JSON); nested folder layout that follows
   Outline's page tree, with a flat option; save to the export folder or download; profiles.
 - Backup Viewer: browse, search, organize, edit and re-export backups offline.
+- Version shown beside the name in the exporter page and the viewer; kept in sync from `package.json`.
 - Zip fixer for Windows path-length limits; Windows launcher.
 - Security: local-only server, Host/Origin checks, every file path kept inside the export folder,
   rate-limited API, no stack traces in responses, sandboxed preview, no third-party scripts.

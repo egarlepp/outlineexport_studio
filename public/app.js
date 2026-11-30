@@ -49,7 +49,7 @@
       const c = await getJson('/config');
       const ver = c.version ? 'v' + c.version : '';
       $('#appVersion').textContent = ver;
-      document.title = 'Outline Exporter' + (ver ? ' ' + ver : '');
+      document.title = 'Outline Export Studio' + (ver ? ' ' + ver : '');
       $('#connBase').textContent = c.base || '(not set)';
       $('#connKey').textContent = c.hasToken ? 'Set on the server' : 'Not set: exports will fail until OUTLINE_API_KEY is set';
       if (c.defaultLayout && $('#layout').querySelector(`option[value="${c.defaultLayout}"]`)) $('#layout').value = c.defaultLayout;

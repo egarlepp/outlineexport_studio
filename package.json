@@ -7,7 +7,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/smoke.test.js"
+    "test": "node --test test/smoke.test.js",
+    "sync-version": "node scripts/sync-version.js",
+    "version": "node scripts/sync-version.js && git add README.md tools/Outline-Backup-Viewer.html"
   },
   "engines": {
     "node": ">=20"
