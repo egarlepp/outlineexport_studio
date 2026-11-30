@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Outline Exporter</title>
+  <title>Outline Export Studio</title>
   <style>
     *,*::before,*::after{box-sizing:border-box}
     :root{
@@ -90,7 +90,7 @@
 <body>
 <main class="wrap">
   <section class="card" aria-labelledby="connHeading">
-    <h1 class="h" id="connHeading">Outline Exporter <span class="hint mono" id="appVersion"></span></h1>
+    <h1 class="h" id="connHeading">Outline Export Studio <span class="hint mono" id="appVersion"></span></h1>
     <p class="hint" style="margin:0">The server connects to Outline with the address and API key it was started with
       (<code>OUTLINE_BASE</code> and <code>OUTLINE_API_KEY</code>). Restart it with the launcher to change them.</p>
     <dl class="conn">
@@ -119,7 +119,7 @@
         <label class="field-label" for="layout">Folder layout (fallback exports)</label>
         <select id="layout">
           <option value="nested" selected>Nested: folders follow Outline's page tree</option>
-          <option value="flat">Flat: one folder per page (pre-6.3)</option>
+          <option value="flat">Flat: one folder per page (earlier layout)</option>
         </select>
         <p class="hint" style="margin:6px 0 0">Native exports use Outline's own layout.</p>
       </div>

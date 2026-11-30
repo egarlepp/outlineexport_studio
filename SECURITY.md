@@ -10,17 +10,17 @@ within a week.
 
 ## Scope and design
 
-Outline Exporter is meant to run on your own machine. The server keeps your Outline API key in its
+Outline Export Studio is meant to run on your own machine. The server keeps your Outline API key in its
 environment and writes exported zips to disk, so by default it:
 
 - listens on `127.0.0.1` only (`HOST` changes this);
 - rejects requests with an unexpected `Host` header (DNS rebinding) and requests from other
   websites (cross-origin), so pages open in your browser can't use it;
-- writes exports only under `EXPORT_BASE` unless `EXPORT_STRICT=0` is set;
-- serves only `.zip` files from `EXPORT_BASE`.
+- reads and writes files only inside `EXPORT_BASE`, whatever path the page sends;
+- serves only `.zip` files from `EXPORT_BASE`;
+- rate-limits its API and never returns stack traces.
 
-Running it with `HOST=0.0.0.0` on a shared network, or with `EXPORT_STRICT=0`, removes some of
-these protections.
+Running it with `HOST=0.0.0.0` on a shared network removes some of these protections.
 
 ## Handling your API key
 

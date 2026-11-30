@@ -1,25 +1,31 @@
 {
   "name": "outline-export-studio",
-  "version": "6.4.0",
+  "version": "1.0.0",
   "description": "Back up Outline collections to zip files and browse them offline",
   "license": "MIT",
   "private": true,
-  "main": "server.v6.1.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node server.v6.1.js",
-    "test": "node --test test/smoke.test.js"
+    "start": "node server.js",
+    "test": "node --test test/smoke.test.js",
+    "sync-version": "node scripts/sync-version.js",
+    "version": "node scripts/sync-version.js && git add README.md tools/Outline-Backup-Viewer.html"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
     "archiver": "^7.0.1",
     "express": "^5.3.0",
+    "express-rate-limit": "8.7.2",
     "jszip": "^3.10.2",
     "marked": "^18.3.0"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/egarlepp/outlineexport_studio.git"
+  },
+  "overrides": {
+    "glob": "^15.0.0"
   }
 }

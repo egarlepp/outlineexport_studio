@@ -6,7 +6,7 @@
   For every .zip under -Source, writes a fixed copy under -Destination. The original zips are
   never modified.
 
-  Nested zips (exporter 6.3 and later, where folders follow Outline's page tree):
+  Nested zips (current exports, where folders follow Outline's page tree):
     - The folder tree is kept. The collection folder and every page and sub-page folder name
       are shortened to 40 characters; a page and the folder holding its sub-pages keep
       matching names. Names that would clash get -2, -3 ... suffixes.
@@ -151,7 +151,7 @@ foreach ($zipFile in $zips) {
       continue
     }
 
-    # Nested zips (exporter 6.3+) keep Outline's page tree as folders, with pages directly in the
+    # Nested zips (current exports) keep Outline's page tree as folders, with pages directly in the
     # collection folder and one shared _attachments folder. Flat zips put every page one level
     # down, in its own folder. A page directly in the collection folder means nested.
     $isNested = $false

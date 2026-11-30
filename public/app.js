@@ -49,7 +49,7 @@
       const c = await getJson('/config');
       const ver = c.version ? 'v' + c.version : '';
       $('#appVersion').textContent = ver;
-      document.title = 'Outline Exporter' + (ver ? ' ' + ver : '');
+      document.title = 'Outline Export Studio' + (ver ? ' ' + ver : '');
       $('#connBase').textContent = c.base || '(not set)';
       $('#connKey').textContent = c.hasToken ? 'Set on the server' : 'Not set: exports will fail until OUTLINE_API_KEY is set';
       if (c.defaultLayout && $('#layout').querySelector(`option[value="${c.defaultLayout}"]`)) $('#layout').value = c.defaultLayout;
@@ -76,7 +76,7 @@
   async function testFolder() {
     try {
       const j = await postJson('/fs.test', { outDir: $('#outDir').value.trim() });
-      log('Folder OK: ' + j.outDir + (j.strict ? ' (limited to EXPORT_BASE)' : ''));
+      log('Folder OK: ' + j.outDir);
     } catch (e) { log('Folder test failed: ' + e.message); }
   }
 
