@@ -9,14 +9,16 @@ and keeps your folders and sub-pages as they are in Outline.
 
 > Independent project, not affiliated with or endorsed by Outline / General Outline, Inc.
 
+**Version:** 1.0.0 (see [Versioning](#versioning) and the [changelog](#changelog))
+
 ## What's included
 
 | Part | What it does |
 |---|---|
-| **Exporter** (`server.v6.1.js`, `public/`) | A small local web app. Lists your collections, exports them as Markdown, HTML or JSON zips, and saves them to a folder or downloads them. |
+| **Exporter** (`server.js`, `public/`) | A small local web app. Lists your collections, exports them as Markdown, HTML or JSON zips, and saves them to a folder or downloads them. |
 | **Backup Viewer** (`tools/Outline-Backup-Viewer.html`) | A single HTML file you open in your browser. Reads the exported zips directly and shows them like Outline: sidebar, search, page tree. Lets you rearrange, hide and edit pages, and export a tidied copy. Nothing is uploaded. |
 | **Zip fixer** (`tools/Fix-OutlineZips.ps1`) | A PowerShell script that shortens names inside zips so Windows can extract them without "path too long" errors. |
-| **Launcher** (`Run-OutlineExporter-v6.allow.ps1`) | Installs dependencies, starts the exporter and opens it in your browser (Windows). |
+| **Launcher** (`Run-OutlineExporter.ps1`) | Installs dependencies, starts the exporter and opens it in your browser (Windows). |
 
 ## Requirements
 
@@ -37,14 +39,14 @@ and keeps your folders and sub-pages as they are in Outline.
    ```powershell
    cd C:\OutlineExportStudio
    $env:OUTLINE_API_KEY = "<your Outline API key>"
-   .\Run-OutlineExporter-v6.allow.ps1 -OutlineBase "https://your-team.getoutline.com/api" -ExportBase "C:\OutlineBackups" -OpenBrowser
+   .\Run-OutlineExporter.ps1 -OutlineBase "https://your-team.getoutline.com/api" -ExportBase "C:\OutlineBackups" -OpenBrowser
    ```
    - Use your own Outline address for `-OutlineBase`, ending in `/api`
      (self-hosted: `https://<your-host>/api`).
    - If `OUTLINE_API_KEY` isn't set, the launcher asks for the key without showing it.
      Never put the key in the script or commit it anywhere.
    - If PowerShell blocks the script, run it with
-     `powershell -ExecutionPolicy Bypass -File .\Run-OutlineExporter-v6.allow.ps1 …`.
+     `powershell -ExecutionPolicy Bypass -File .\Run-OutlineExporter.ps1 …`.
 3. The exporter opens at `http://localhost:8787/`. Logs go to `.\logs\`.
 
 ### macOS / Linux
@@ -68,7 +70,7 @@ Then open `http://localhost:8787/`.
    - **Export format:** Markdown, HTML, or JSON. JSON is only available from native exports;
      fallback exports write Markdown instead, and the page warns you.
    - **Folder layout:** *Nested* (default) keeps Outline's page tree as folders; *Flat* puts each
-     page in its own folder, as versions before 6.3 did. See [Folder layout](#folder-layout).
+     page in its own folder, as earlier exports did. See [Folder layout](#folder-layout).
    - **Save mode:** *Save to server folder* writes zips under `ExportBase`, optionally in a
      timestamped subfolder per run with a label such as `WeeklyBackup`. *Download in browser*
      gives you a download link instead.
@@ -104,7 +106,7 @@ Sales-Handbook/
   same parent get `-2`, `-3`… suffixes instead of overwriting each other.
 - Links from one page to another still point at Outline; images and attachments point at the copies
   in the zip.
-- To get the pre-6.3 flat layout (`Collection/Page/Page.html`), choose **Flat** in the UI, set
+- To get the earlier flat layout (`Collection/Page/Page.html`), choose **Flat** in the UI, set
   `EXPORT_LAYOUT=flat`, or send `"layout": "flat"` with an export request.
 
 ### `_structure.json`
@@ -238,8 +240,7 @@ The launcher sets these for you; set them yourself when running `npm start`.
 |---|---|---|---|
 | `OUTLINE_BASE` | `-OutlineBase` | `https://app.getoutline.com/api` | Your Outline API address, ending in `/api` |
 | `OUTLINE_API_KEY` | `-ApiKey` (or prompt) | none | Outline API key. Required. |
-| `EXPORT_BASE` | `-ExportBase` | current folder | Where zips are saved, and the root the server may write to |
-| `EXPORT_STRICT` | `-AllowAnyOutDir` sets `0` | `1` | `1` keeps every save inside `EXPORT_BASE` |
+| `EXPORT_BASE` | `-ExportBase` | `./OutlineBackups` | The export folder. Every zip is saved inside it, and the page can only list, open or write files inside it. |
 | `EXPORT_LAYOUT` | | `nested` | Default folder layout for fallback exports (`nested` or `flat`) |
 | `PORT` | `-Port` | `8787` | Port for the web page |
 | `HOST` | | `127.0.0.1` | Interface to listen on. Change only inside a container or on a trusted network. |
@@ -249,6 +250,10 @@ The launcher sets these for you; set them yourself when running `npm start`.
 | `RATE_LIMIT_JITTER_MS` | `-RateJitterMs` | `250` | Random extra wait added to retries |
 | `FALLBACK_SUFFIX` | `-FallbackSuffix` | | Text added to fallback zip names |
 | `PROFILE_PATH` | | `./profile.json` | Where the saved profile is kept |
+| `API_RATE_LIMIT` | | `600` | Requests per minute the local API accepts (minimum 60) |
+
+`EXPORT_STRICT=0` and the launcher's `-AllowAnyOutDir` from earlier releases no longer have any
+effect: point `EXPORT_BASE` at the folder you want instead.
 
 ## Security
 
@@ -258,7 +263,9 @@ The exporter holds your Outline API key and writes files, so it is locked to you
   open in your browser can't read your collections through it.
 - The page loads no scripts from the internet, and the Preview tab shows exported pages in a
   sandbox where their scripts can't run.
-- `/api/files.serve` only returns `.zip` files inside `EXPORT_BASE`.
+- Every folder or file the page names (export folder, run folder, a zip to open) must be inside
+  `EXPORT_BASE`; anything else is refused. `/api/files.serve` only returns `.zip` files.
+- The local API is rate-limited (`API_RATE_LIMIT`), and errors show a message, never server internals.
 
 Backups contain your Outline content. Store them like any other copy of company data.
 
@@ -271,11 +278,11 @@ FROM node:20-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.v6.1.js ./
+COPY server.js ./
 COPY public ./public
 ENV PORT=8787 HOST=0.0.0.0 OUTLINE_BASE=https://your-team.getoutline.com/api EXPORT_BASE=/data
 EXPOSE 8787
-CMD ["node","server.v6.1.js"]
+CMD ["node","server.js"]
 ```
 
 ```bash
@@ -293,16 +300,44 @@ npm test
 ```
 
 `npm test` starts the server against a mock Outline API and checks:
-- the exported zips: nested and flat layouts, attachments, `_structure.json`;
-- the request guards;
-- that the page's scripts are served locally.
+- the exported zips: nested and flat layouts, attachments, `_structure.json`, and where they're saved;
+- that paths outside the export folder are refused, and errors carry no stack traces;
+- the request guards and rate limiting;
+- that the page's scripts are served locally;
+- that this README's version matches `package.json`.
 
 CI runs it on Node 20 and 22 for every pull request.
 
-Dependencies are `express`, `archiver`, `marked` and `jszip`, pinned in `package-lock.json`.
+Dependencies are `express`, `express-rate-limit`, `archiver`, `marked` and `jszip`, pinned in
+`package-lock.json`.
 `archiver` must stay on 7.x: version 8 removed the `archiver('zip')` function the server uses, and
 exports fail with `TypeError: archiver is not a function`. Dependabot is set to skip major
-`archiver` updates, and the tests fail if exporting breaks.
+`archiver` updates, and the tests fail if exporting breaks. `package.json` overrides `glob` to a
+patched release, because `archiver` 7 still asks for a vulnerable one.
+
+## Versioning
+
+The version lives in two places only: `version` in `package.json` and the **Version** line at the top
+of this README. No file name or source file carries a version; the exporter page reads it from
+`package.json`. Every change pushed to `main` bumps both, using [semantic versioning](https://semver.org/):
+
+- **patch** (1.0.**1**): fixes that change no behaviour you rely on;
+- **minor** (1.**1**.0): new features or options, still compatible;
+- **major** (**2**.0.0): changes that break existing exports, scripts or settings.
+
+Add a line to the changelog below, and tag the merge commit `v<version>` (for example `v1.0.0`).
+`npm test` fails if the README and `package.json` disagree.
+
+## Changelog
+
+### 1.0.0
+First public release.
+- Exporter: native and fallback exports (Markdown, HTML, JSON); nested folder layout that follows
+  Outline's page tree, with a flat option; save to the export folder or download; profiles.
+- Backup Viewer: browse, search, organize, edit and re-export backups offline.
+- Zip fixer for Windows path-length limits; Windows launcher.
+- Security: local-only server, Host/Origin checks, every file path kept inside the export folder,
+  rate-limited API, no stack traces in responses, sandboxed preview, no third-party scripts.
 
 ## License
 

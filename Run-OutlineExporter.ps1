@@ -1,7 +1,7 @@
 
 <#
 .SYNOPSIS
-  Run-OutlineExporter-v6.allow.ps1 - installs dependencies, sets the environment, and starts the exporter.
+  Run-OutlineExporter.ps1 - installs dependencies, sets the environment, and starts Outline Export Studio.
 
 .DESCRIPTION
   The Outline API key is never stored in this script. It is taken, in order, from:
@@ -9,12 +9,13 @@
     2. the OUTLINE_API_KEY environment variable;
     3. a hidden prompt.
 
-  The server listens on 127.0.0.1 only. -AllowAnyOutDir sets EXPORT_STRICT=0, which lets
-  exports be written outside -ExportBase.
+  The server listens on 127.0.0.1 only, and every export is written inside -ExportBase.
+  -AllowAnyOutDir is accepted for older scripts but no longer has any effect; point -ExportBase
+  at the folder you want instead.
 
 .EXAMPLE
   $env:OUTLINE_API_KEY = "<your Outline API key>"
-  .\Run-OutlineExporter-v6.allow.ps1 -OutlineBase "https://your-team.getoutline.com/api" -ExportBase "C:\OutlineBackups" -OpenBrowser
+  .\Run-OutlineExporter.ps1 -OutlineBase "https://your-team.getoutline.com/api" -ExportBase "C:\OutlineBackups" -OpenBrowser
 #>
 [CmdletBinding()]
 param(
@@ -66,9 +67,9 @@ $env:FALLBACK_SUFFIX = $FallbackSuffix
 $env:UI_DIR = $PublicDir
 $env:PORT = "$Port"
 $env:HOST = "127.0.0.1"
-if ($AllowAnyOutDir) { $env:EXPORT_STRICT = "0"; Info "EXPORT_STRICT=0 (AllowAnyOutDir)"; } else { $env:EXPORT_STRICT = "1"; }
+if ($AllowAnyOutDir) { Write-Warning "-AllowAnyOutDir no longer has any effect: exports always stay inside -ExportBase ($ExportBase)." }
 Info "Starting server on http://localhost:$Port (logs -> $SrvOut / $SrvErr)"
-$proc = Start-Process -FilePath "node" -ArgumentList "server.v6.1.js" -WorkingDirectory $AppDir -WindowStyle Hidden -RedirectStandardOutput $SrvOut -RedirectStandardError $SrvErr -PassThru
+$proc = Start-Process -FilePath "node" -ArgumentList "server.js" -WorkingDirectory $AppDir -WindowStyle Hidden -RedirectStandardOutput $SrvOut -RedirectStandardError $SrvErr -PassThru
 Start-Sleep -Seconds 2
 try { $health = Invoke-RestMethod -TimeoutSec 10 -Uri "http://127.0.0.1:$Port/api/health"; Write-Host ("Proxy OK. User: {0}" -f ($health.user)) -ForegroundColor Green } catch { Write-Warning "Health check failed. Check logs." }
 $ui = "http://localhost:$Port/"

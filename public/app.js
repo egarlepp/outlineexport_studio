@@ -76,7 +76,7 @@
   async function testFolder() {
     try {
       const j = await postJson('/fs.test', { outDir: $('#outDir').value.trim() });
-      log('Folder OK: ' + j.outDir + (j.strict ? ' (limited to EXPORT_BASE)' : ''));
+      log('Folder OK: ' + j.outDir);
     } catch (e) { log('Folder test failed: ' + e.message); }
   }
 

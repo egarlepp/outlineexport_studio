@@ -51,22 +51,28 @@ before(async () => {
         res.setHeader('location', `http://127.0.0.1:${mockPort}/files/${json.id}.png`);
         return res.end();
       }
-      const replies = {
-        '/auth.info': () => ({ data: { user: { name: 'Test' } } }),
-        '/collections.list': () => ({ data: [{ id: 'col', name: 'Team Handbook' }], policies: [{ id: 'col', abilities: { export: false } }] }),
-        '/collections.documents': () => ({ data: TREE }),
-        '/documents.info': () => ({ data: { title: BY_ID[json.id].title, text: `# ${BY_ID[json.id].title}\n\n![img](/api/attachments.redirect?id=${IMG})\n` } }),
-      };
+      let reply;
+      switch (route) {
+        case '/auth.info': reply = { data: { user: { name: 'Test' } } }; break;
+        case '/collections.list': reply = { data: [{ id: 'col', name: 'Team Handbook' }], policies: [{ id: 'col', abilities: { export: false } }] }; break;
+        case '/collections.documents': reply = { data: TREE }; break;
+        case '/documents.info': {
+          const doc = BY_ID[json.id];
+          reply = { data: { title: doc.title, text: `# ${doc.title}\n\n![img](/api/attachments.redirect?id=${IMG})\n` } };
+          break;
+        }
+        default: break;
+      }
       res.setHeader('content-type', 'application/json');
-      if (!replies[route]) { res.statusCode = 404; return res.end('{}'); }
-      res.end(JSON.stringify(replies[route]()));
+      if (!reply) { res.statusCode = 404; return res.end('{}'); }
+      res.end(JSON.stringify(reply));
     });
   });
   mockPort = await listen(mock);
   serverPort = await freePort();
   exportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'outline-exporter-test-'));
 
-  server = spawn(process.execPath, [path.join(__dirname, '..', 'server.v6.1.js')], {
+  server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     env: {
       ...process.env,
       OUTLINE_BASE: `http://127.0.0.1:${mockPort}/api`,
@@ -159,4 +165,74 @@ test('UI and its vendored libraries are served locally', async () => {
   }
   const csp = (await fetch(base + '/')).headers.get('content-security-policy');
   assert.match(csp, /script-src 'self';/);
+});
+
+async function api(pathname, body) {
+  const res = await fetch(`http://127.0.0.1:${serverPort}/api${pathname}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body || {}),
+  });
+  return { status: res.status, text: await res.text(), headers: res.headers };
+}
+
+test('paths outside the export folder are refused', async () => {
+  const sibling = exportDir + '2';
+  for (const outDir of ['..', '../escape', '/etc', sibling, path.join(exportDir, '..', path.basename(exportDir) + '2')]) {
+    const r = await api('/fs.test', { outDir });
+    assert.equal(r.status, 400, `${outDir}: ${r.text}`);
+  }
+  assert.ok(!fs.existsSync(sibling), 'nothing may be created next to the export folder');
+  for (const p of ['../../etc/passwd', '/etc/passwd', path.join(sibling, 'x.zip')]) {
+    const res = await fetch(`http://127.0.0.1:${serverPort}/api/files.serve?p=${encodeURIComponent(p)}`);
+    assert.equal(res.status, 400, p);
+  }
+  const list = await api('/files.list2', { dir: '../' });
+  assert.equal(list.status, 400);
+  const bad = await api('/export.fallback.save3', { id: 'col', outDir: '../../tmp' });
+  assert.equal(bad.status, 400);
+});
+
+test('save3 writes <run>/<Collection>/<Collection>.zip once, with nothing left over', async () => {
+  const outDir = 'runs';
+  const r = await api('/export.fallback.save3', { id: 'col', format: 'html', outDir, timestamped: true, runLabel: '../Weekly' });
+  assert.equal(r.status, 200, r.text);
+  const j = JSON.parse(r.text);
+  const rel = path.relative(exportDir, j.path).split(path.sep);
+  assert.equal(rel.length, 4, rel.join('/'));
+  assert.equal(rel[0], 'runs');
+  // '../Weekly' is cleaned to '_Weekly': no separators or leading dots survive.
+  assert.match(rel[1], /^\d{8}-\d{6}__Weekly$/);
+  assert.deepEqual(rel.slice(2), ['Team Handbook', 'Team Handbook.zip']);
+  const runs = fs.readdirSync(path.join(exportDir, 'runs'));
+  assert.equal(runs.length, 1, 'one run folder: ' + runs.join(', '));
+  const left = fs.readdirSync(path.join(exportDir, 'runs', rel[1], 'Team Handbook'));
+  assert.deepEqual(left, ['Team Handbook.zip']);
+  const listed = JSON.parse((await api('/files.list2', {})).text);
+  assert.ok(listed.files.some(f => f.path === j.path && f.created > 0));
+});
+
+test('errors reach the browser without stack traces', async () => {
+  const badJson = await api('/fs.test', '{not json');
+  assert.equal(badJson.status, 400);
+  assert.doesNotMatch(badJson.text, /\n\s+at /);
+  const badId = await api('/export.fallback.save', { id: '../../x' });
+  assert.equal(badId.status, 400);
+  assert.match(badId.text, /collection id/);
+  const proto = await fetch(`http://127.0.0.1:${serverPort}/vendor/__proto__`);
+  assert.equal(proto.status, 404);
+});
+
+test('API responses carry rate-limit headers', async () => {
+  const r = await api('/fs.test', {});
+  assert.equal(r.status, 200, r.text);
+  assert.ok(r.headers.get('ratelimit') || r.headers.get('ratelimit-policy'), 'RateLimit headers expected');
+});
+
+test('README version matches package.json', () => {
+  const root = path.join(__dirname, '..');
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  const line = readme.match(/^\*\*Version:\*\* (\d+\.\d+\.\d+)/m);
+  assert.ok(line, 'README needs a "**Version:** x.y.z" line');
+  assert.equal(line[1], version, 'bump the README Version line together with package.json');
+  assert.ok(readme.includes(`### ${version}`), `add a "### ${version}" changelog entry to the README`);
 });
