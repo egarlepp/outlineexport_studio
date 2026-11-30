@@ -16,6 +16,8 @@
     downloads: [],
     profileIds: null,
     preview: { zip: null, files: {}, current: null },
+    outlineOrigin: '',
+    restore: { planFor: null, jobId: null, timer: null },
   };
 
   // ---------- small helpers ----------
@@ -51,6 +53,7 @@
       $('#appVersion').textContent = ver;
       document.title = 'Outline Export Studio' + (ver ? ' ' + ver : '');
       $('#connBase').textContent = c.base || '(not set)';
+      try { state.outlineOrigin = new URL(c.base).origin; } catch { state.outlineOrigin = ''; }
       $('#connKey').textContent = c.hasToken ? 'Set on the server' : 'Not set: exports will fail until OUTLINE_API_KEY is set';
       if (c.defaultLayout && $('#layout').querySelector(`option[value="${c.defaultLayout}"]`)) $('#layout').value = c.defaultLayout;
       if (c.exportBase) $('#outDir').placeholder = 'Leave blank to use ' + c.exportBase;
@@ -133,6 +136,7 @@
       }
       updateExportButtons();
       updateJsonNote();
+      fillRestoreCollections(all);
       msg('Loaded ' + all.length + ' collections.');
       log('Loaded ' + all.length + ' collections.');
     } catch (e) {
@@ -184,7 +188,9 @@
       }
 
       if (native) {
-        const ex = await fetch(API + '/collections.export', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ id, format: o.format }) });
+        // Outline's own Markdown export is what its importer reads, so it stands in for "Outline re-import".
+        const nativeFormat = o.format === 'outline-import' ? 'outline-markdown' : o.format;
+        const ex = await fetch(API + '/collections.export', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ id, format: nativeFormat }) });
         if (ex.status === 403) {
           log(`Outline refused a native export of ${name}; using fallback.`);
           native = false;
@@ -238,7 +244,13 @@
   }
   function updateJsonNote() {
     const anyFallback = Object.keys(state.names).some(id => !isNative(id));
-    $('#jsonNote').hidden = !($('#format').value === 'json' && (anyFallback || Object.keys(state.names).length === 0));
+    const fmt = $('#format').value;
+    $('#jsonNote').hidden = !(fmt === 'json' && (anyFallback || Object.keys(state.names).length === 0));
+    // Outline re-import zips always use the nested layout the importer reads.
+    const forImport = fmt === 'outline-import';
+    $('#importNote').hidden = !forImport;
+    $('#layout').disabled = forImport;
+    if (forImport) $('#layout').value = 'nested';
   }
 
   // ---------- downloads ----------
@@ -259,6 +271,7 @@
   }
   function renderDownloads() {
     $('#dlCount').textContent = String(state.downloads.length);
+    fillRestoreZips();
     const tbody = $('#dlRows');
     if (!state.downloads.length) { tbody.innerHTML = '<tr><td colspan="4" class="hint">No zips yet.</td></tr>'; return; }
     tbody.innerHTML = state.downloads.map((d, i) => `<tr>
@@ -266,7 +279,8 @@
         <td>${(d.size / 1024 / 1024).toFixed(2)} MB</td>
         <td>${d.when ? escapeHtml(new Date(d.when).toLocaleString()) : ''}</td>
         <td><a href="${escapeHtml(d.url)}" target="_blank" rel="noopener">Download</a>
-          <button type="button" data-act="preview" data-index="${i}">Preview</button></td>
+          <button type="button" data-act="preview" data-index="${i}">Preview</button>
+          <button type="button" data-act="restore" data-index="${i}">Restore</button></td>
       </tr>`).join('');
   }
 
@@ -430,8 +444,142 @@
     state.preview.current = p;
   }
 
+  // ---------- restore ----------
+  function fillRestoreZips() {
+    const sel = $('#restoreZip');
+    const current = sel.value;
+    sel.innerHTML = state.downloads.length
+      ? state.downloads.map(d => `<option value="${escapeHtml(d.path)}">${escapeHtml(d.name)} (${escapeHtml(d.when ? new Date(d.when).toLocaleString() : '')})</option>`).join('')
+      : '<option value="">No zips yet</option>';
+    if (current && state.downloads.some(d => d.path === current)) sel.value = current;
+  }
+  function fillRestoreCollections(all) {
+    const sel = $('#restoreCollection');
+    const current = sel.value;
+    if (!all.length) { sel.innerHTML = '<option value="">No collections</option>'; return; }
+    sel.innerHTML = '<option value="">Choose a collection…</option>' + all.map(c => {
+      const ro = state.policies[c.id] && state.policies[c.id].createDocument === false;
+      return `<option value="${escapeHtml(c.id)}"${ro ? ' disabled' : ''}>${escapeHtml(c.name)}${ro ? ' (no permission to add pages)' : ''}</option>`;
+    }).join('');
+    if (current) sel.value = current;
+  }
+  function restoreOptionsChanged() {
+    state.restore.planFor = null;
+    $('#btnRestoreStart').disabled = true;
+  }
+  async function checkRestore() {
+    const zipPath = $('#restoreZip').value;
+    if (!zipPath) { $('#restoreStatus').textContent = 'Choose a zip first.'; return; }
+    $('#restoreStatus').textContent = 'Reading the backup…';
+    $('#btnRestoreCheck').disabled = true;
+    try {
+      const plan = await postJson('/restore.plan', { path: zipPath });
+      state.restore.planFor = zipPath;
+      renderPlan(plan);
+      $('#restoreStatus').textContent = plan.pageCount ? 'Ready. Nothing has been changed in Outline yet.' : 'This zip has no pages to restore.';
+      $('#btnRestoreStart').disabled = !plan.pageCount;
+      if (!$('#restorePageTitle').value) $('#restorePageTitle').placeholder = 'Restored from ' + (zipPath.split(/[\\/]/).pop() || '').replace(/\.zip$/i, '') + ' (' + new Date().toLocaleDateString() + ')';
+    } catch (e) {
+      $('#restoreStatus').textContent = 'Could not read the backup.';
+      $('#restoreSummary').innerHTML = `<p class="fail">${escapeHtml(e.message)}</p>`;
+      log('Checking backup failed: ' + e.message);
+    } finally {
+      $('#btnRestoreCheck').disabled = false;
+    }
+  }
+  function renderPlan(plan) {
+    const outline = (plan.outline || []).map(p => `<li style="padding-left:${Math.min(p.depth, 8) * 16}px">${escapeHtml(p.title)}</li>`).join('');
+    const more = plan.pageCount > (plan.outline || []).length ? `<li class="hint">…and ${plan.pageCount - plan.outline.length} more</li>` : '';
+    const warnings = (plan.warnings || []).map(w => `<li class="warn">${escapeHtml(w)}</li>`).join('');
+    const missing = plan.missingCount ? `<p class="warn">${plan.missingCount} image(s) or file(s) the pages refer to are not in the zip; those references stay as they are.</p>` : '';
+    $('#restoreSummary').innerHTML = `
+      <div class="counts">
+        <div><b>${plan.pageCount}</b>pages</div>
+        <div><b>${plan.attachmentCount}</b>images and files</div>
+        <div><b>${plan.linkCount}</b>links between pages</div>
+      </div>
+      <p class="hint">Read from ${escapeHtml(plan.source)}: ${plan.markdownPages} Markdown, ${plan.htmlPages} HTML page(s).</p>
+      ${missing}${warnings ? `<ul>${warnings}</ul>` : ''}
+      <ul class="outline" aria-label="Pages to restore">${outline}${more}</ul>`;
+  }
+  async function startRestore() {
+    const zipPath = $('#restoreZip').value;
+    const collectionId = $('#restoreCollection').value;
+    if (!zipPath || state.restore.planFor !== zipPath) { $('#restoreStatus').textContent = 'Check the backup first.'; return; }
+    if (!collectionId) { $('#restoreStatus').textContent = 'Choose the collection to restore into.'; return; }
+    const mode = $('#restoreModeRoot').checked ? 'root' : 'page';
+    const collection = $('#restoreCollection').selectedOptions[0]?.textContent || 'the collection';
+    const where = mode === 'page' ? 'under a new page in' : 'at the top of';
+    if (!confirm(`Create the pages from this backup ${where} "${collection}"?\n\nRestoring the same backup twice creates the pages twice.`)) return;
+    try {
+      const j = await postJson('/restore.start', {
+        path: zipPath, collectionId, mode,
+        pageTitle: $('#restorePageTitle').value.trim(),
+        publish: $('#restorePublish').checked,
+      });
+      log('Restore started: ' + (zipPath.split(/[\\/]/).pop() || zipPath));
+      watchRestore(j.job);
+    } catch (e) {
+      $('#restoreStatus').textContent = 'Restore did not start.';
+      log('Restore failed to start: ' + e.message);
+      alert(e.message);
+    }
+  }
+  function renderJob(job) {
+    const busy = job.state === 'running' || job.state === 'queued';
+    $('#restoreProgress').hidden = false;
+    $('#restoreProgress').value = job.total ? Math.round(((job.done + job.failed) / job.total) * 100) : 0;
+    $('#btnRestoreStart').disabled = busy || state.restore.planFor === null;
+    $('#btnRestoreCheck').disabled = busy;
+    $('#btnRestoreCancel').hidden = !busy;
+    $('#btnRestoreRetry').hidden = busy || !(job.failed > 0 || job.state === 'cancelled' || job.state === 'failed');
+    const words = { queued: 'Starting…', running: 'Restoring…', finished: 'Finished.', 'finished-with-errors': 'Finished with errors.', cancelled: 'Cancelled.', failed: 'Stopped.' };
+    $('#restoreStatus').textContent = `${words[job.state] || job.state} ${job.done} of ${job.total} pages, ${job.attachmentsUploaded} of ${job.attachmentsTotal} files${job.failed ? `, ${job.failed} failed` : ''}.`;
+    const logEl = $('#restoreLog');
+    logEl.hidden = false;
+    logEl.textContent = (job.log || []).join('\n');
+    logEl.scrollTop = logEl.scrollHeight;
+    if (!busy) {
+      const link = job.rootUrl && state.outlineOrigin ? `<p><a href="${escapeHtml(state.outlineOrigin + job.rootUrl)}" target="_blank" rel="noopener">Open the restored pages in Outline</a></p>` : '';
+      const fails = (job.failures || []).map(f => `<li class="fail">${escapeHtml(f.title)}: ${escapeHtml(f.error)}</li>`).join('');
+      const logNote = job.logPath ? `<p class="hint">A record of this restore was saved to <span class="mono">${escapeHtml(job.logPath)}</span>.</p>` : '';
+      $('#restoreSummary').innerHTML = `${link}${job.linksUpdated ? `<p class="hint">Links updated in ${job.linksUpdated} page(s).</p>` : ''}${fails ? `<ul>${fails}</ul>` : ''}${logNote}`;
+    }
+  }
+  function watchRestore(job) {
+    state.restore.jobId = job.id;
+    clearTimeout(state.restore.timer);
+    renderJob(job);
+    if (job.state !== 'running' && job.state !== 'queued') return;
+    state.restore.timer = setTimeout(async () => {
+      try {
+        const j = await getJson('/restore.status?id=' + encodeURIComponent(job.id));
+        if (j.job) watchRestore(j.job);
+      } catch (e) {
+        log('Checking restore progress failed: ' + e.message);
+        state.restore.timer = setTimeout(() => watchRestore(job), 5000);
+      }
+    }, 1500);
+  }
+  async function cancelRestore() {
+    if (!state.restore.jobId) return;
+    try { const j = await postJson('/restore.cancel', { id: state.restore.jobId }); renderJob(j.job); }
+    catch (e) { log('Cancel failed: ' + e.message); }
+  }
+  async function retryRestore() {
+    if (!state.restore.jobId) return;
+    try { const j = await postJson('/restore.retry', { id: state.restore.jobId }); watchRestore(j.job); }
+    catch (e) { log('Retry failed: ' + e.message); alert(e.message); }
+  }
+  async function resumeRestoreView() {
+    try {
+      const j = await getJson('/restore.status');
+      if (j.job) watchRestore(j.job);
+    } catch { /* no restore yet */ }
+  }
+
   // ---------- tabs ----------
-  const PANES = ['downloads', 'preview', 'docs', 'profile'];
+  const PANES = ['downloads', 'preview', 'restore', 'docs', 'profile'];
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   function showPane(name, focusTab) {
     for (const p of PANES) {
@@ -556,9 +704,25 @@
     }
     $('#btnRefreshDownloads').addEventListener('click', refreshDownloads);
     $('#dlRows').addEventListener('click', e => {
-      const btn = e.target.closest('button[data-act="preview"]');
-      if (btn) previewZip(Number(btn.dataset.index));
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const d = state.downloads[Number(btn.dataset.index)];
+      if (btn.dataset.act === 'preview') previewZip(Number(btn.dataset.index));
+      if (btn.dataset.act === 'restore' && d) {
+        $('#restoreZip').value = d.path;
+        restoreOptionsChanged();
+        showPane('restore');
+        checkRestore();
+      }
     });
+    $('#restoreZip').addEventListener('change', restoreOptionsChanged);
+    $('#btnRestoreCheck').addEventListener('click', checkRestore);
+    $('#btnRestoreStart').addEventListener('click', startRestore);
+    $('#btnRestoreCancel').addEventListener('click', cancelRestore);
+    $('#btnRestoreRetry').addEventListener('click', retryRestore);
+    const syncMode = () => { $('#restorePageTitleRow').hidden = $('#restoreModeRoot').checked; };
+    $('#restoreModePage').addEventListener('change', syncMode);
+    $('#restoreModeRoot').addEventListener('change', syncMode);
     $('#tree').addEventListener('click', e => {
       const a = e.target.closest('a[data-doc]');
       if (!a) return;
@@ -575,5 +739,6 @@
     updateJsonNote();
     loadConfig().then(checkConnection);
     refreshDownloads();
+    resumeRestoreView();
   });
 })();

@@ -8,6 +8,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { Readable } = require('node:stream');
 const { marked } = require('marked');
+const { planFromZip, createRestoreManager } = require('./lib/restore');
 
 const app = express();
 app.disable('x-powered-by');
@@ -76,6 +77,7 @@ app.use((req,res,next)=>{
 
 // ---- Config ----
 const BASE  = (process.env.OUTLINE_BASE || 'https://app.getoutline.com/api').replace(/\/$/, '');
+const OUTLINE_ORIGIN = (() => { try { return new URL(BASE).origin; } catch { return ''; } })();
 const TOKEN = process.env.OUTLINE_API_KEY || '';
 // Every file the server reads or writes on the browser's behalf stays inside this folder.
 const EXPORT_ROOT = path.resolve(process.env.EXPORT_BASE || path.join(process.cwd(), 'OutlineBackups'));
@@ -301,14 +303,14 @@ api.post('/profile', async (req, res) => {
 // Fallback export, streamed to the browser
 api.post('/export.fallback', async (req, res) => {
   let id, layout;
-  try { id = requireId(req.body?.id); layout = resolveLayout(req.body?.layout); }
+  let profile;
+  try { id = requireId(req.body?.id); layout = resolveLayout(req.body?.layout); profile = exportProfile(req.body?.format, layout); }
   catch(e){ return replyErr(res, e); }
-  const format = req.body?.format;
   const name = await collectionName(id);
 
   res.status(200);
   res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', `attachment; filename="${safe(name)}${FALLBACK_SUFFIX}.zip"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${safe(name)}${profile.forImport ? '-outline-import' : ''}${FALLBACK_SUFFIX}.zip"`);
 
   const archive = archiver('zip', { zlib: { level: 9 } });
   archive.on('warning', (err) => console.warn('archiver warning:', err.message));
@@ -318,9 +320,9 @@ api.post('/export.fallback', async (req, res) => {
 
   try {
     const nodes = await getCollectionTree(id);
-    const rootDir = safe(name);
-    const documents = await exportDocsThrottled(nodes, rootDir, archive, format, layout);
-    appendStructure(archive, rootDir, { id, name }, documents, layout);
+    const rootDir = zipRootDir(name, profile);
+    const documents = await exportDocsThrottled(nodes, rootDir, archive, profile);
+    appendStructure(archive, rootDir, { id, name }, documents, profile);
     await archive.finalize();
   } catch(e){
     console.error('fallback export error:', e);
@@ -332,7 +334,9 @@ api.post('/export.fallback', async (req, res) => {
 async function saveNative(req, res){
   try {
     const id = requireId(req.body?.id);
-    const format = typeof req.body?.format === 'string' ? req.body.format : 'outline-markdown';
+    const requested = typeof req.body?.format === 'string' ? req.body.format : 'outline-markdown';
+    // Outline's own Markdown export is the format its Markdown importer reads back.
+    const format = requested === OUTLINE_IMPORT ? 'outline-markdown' : requested;
     const name = await collectionName(id);
 
     const ex = await post('/collections.export', { id, format });
@@ -358,7 +362,7 @@ async function saveNative(req, res){
     const resp = await fetch(url);
     if (!resp.ok) throw httpError(502, `Download failed: ${resp.status} ${resp.statusText}`);
 
-    const target = await exportTarget(req.body, name, '');
+    const target = await exportTarget(req.body, name, requested === OUTLINE_IMPORT ? IMPORT_SUFFIX : '');
     const tmpPath = target.filePath + '.part';
     try {
       const rs = resp.body ? Readable.fromWeb(resp.body) : Readable.from(Buffer.from(await resp.arrayBuffer()));
@@ -377,10 +381,10 @@ async function saveFallback(req, res){
   let archive = null;
   try {
     const id = requireId(req.body?.id);
-    const layout = resolveLayout(req.body?.layout);
-    const format = req.body?.format;
+    const profile = exportProfile(req.body?.format, resolveLayout(req.body?.layout));
+    const layout = profile.layout;
     const name = await collectionName(id);
-    const target = await exportTarget(req.body, name, FALLBACK_SUFFIX);
+    const target = await exportTarget(req.body, name, (profile.forImport ? IMPORT_SUFFIX : '') + FALLBACK_SUFFIX);
     tmpPath = target.filePath + '.part';
 
     const out = fs.createWriteStream(tmpPath);
@@ -391,15 +395,15 @@ async function saveFallback(req, res){
     archive.pipe(out);
 
     const nodes = await getCollectionTree(id);
-    const rootDir = safe(name);
-    const documents = await exportDocsThrottled(nodes, rootDir, archive, format, layout);
-    appendStructure(archive, rootDir, { id, name }, documents, layout);
+    const rootDir = zipRootDir(name, profile);
+    const documents = await exportDocsThrottled(nodes, rootDir, archive, profile);
+    appendStructure(archive, rootDir, { id, name }, documents, profile);
     await archive.finalize();
     await finished;
     await fsp.rename(tmpPath, target.filePath);
     tmpPath = null;
     const stat = await fsp.stat(target.filePath);
-    res.json({ ok:true, path: target.filePath, fileName: target.fileName, size: stat.size, dir: target.targetDir, method: 'fallback', layout, collectionId: id, collectionName: name });
+    res.json({ ok:true, path: target.filePath, fileName: target.fileName, size: stat.size, dir: target.targetDir, method: 'fallback', layout, format: profile.requested, collectionId: id, collectionName: name });
   } catch(e){
     if (archive) { try { archive.abort(); } catch {} }
     if (tmpPath) await fsp.unlink(tmpPath).catch(() => {});
@@ -444,6 +448,101 @@ api.post('/fs.test', async (req, res) => {
     await fsp.writeFile(testPath, 'ok');
     await fsp.unlink(testPath);
     res.json({ ok:true, outDir: testDir, exportBase: EXPORT_ROOT });
+  } catch(e){ replyErr(res, e); }
+});
+
+// ---- Restore to Outline ----
+// Outline answers 429/503 when busy; multipart requests get the same backoff as post().
+async function withRetry(label, fn){
+  for (let attempt = 0; ; attempt++) {
+    const res = await fn();
+    if ((res.status === 429 || res.status === 503) && attempt < RL_MAX_RETRIES) {
+      const ra = parseInt(res.headers.get('retry-after') || '', 10);
+      await sleep(Math.max(RL_DELAY_MS * Math.pow(2, attempt) + jitter(RL_JITTER_MS), Number.isNaN(ra) ? 0 : ra * 1000));
+      continue;
+    }
+    const text = await res.text().catch(() => '');
+    if (!res.ok) throw httpError(res.status === 413 ? 413 : 502, `${label} ${res.status} ${res.statusText}\n${text.slice(0, 1000)}`);
+    return text;
+  }
+}
+// Uploads one file as an Outline attachment and returns the URL pages use to show it.
+async function uploadAttachment({ name, contentType, buffer }){
+  const res = await post('/attachments.create', { name, contentType, size: buffer.length, preset: 'documentAttachment' });
+  const d = res?.data;
+  if (!d || typeof d.uploadUrl !== 'string' || !d.attachment) throw httpError(502, 'Outline did not return an upload target');
+  const target = new URL(d.uploadUrl, OUTLINE_ORIGIN || BASE);
+  if (target.protocol !== 'https:' && target.protocol !== 'http:') throw httpError(502, 'Unexpected upload address from Outline');
+  // The API key only goes to Outline itself, never to external storage (e.g. a signed S3 upload).
+  const headers = target.origin === OUTLINE_ORIGIN && TOKEN ? { authorization: `Bearer ${TOKEN}` } : {};
+  await withRetry(`Upload of ${name}:`, () => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(d.form || {})) form.append(k, String(v));
+    form.append('file', new Blob([buffer], { type: contentType }), name);
+    return fetch(target, { method: 'POST', headers, body: form });
+  });
+  return d.attachment.url || `/api/attachments.redirect?id=${d.attachment.id}`;
+}
+// Creates a page from an HTML file with Outline's documents.import, which converts it.
+async function importFile({ name, contentType, text, collectionId, parentDocumentId, publish }){
+  const body = await withRetry('/documents.import', () => {
+    const form = new FormData();
+    form.append('file', new Blob([text], { type: contentType }), name);
+    form.append('collectionId', collectionId);
+    if (parentDocumentId) form.append('parentDocumentId', parentDocumentId);
+    form.append('publish', publish ? 'true' : 'false');
+    return fetch(`${BASE}/documents.import`, { method: 'POST', headers: { accept: 'application/json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) }, body: form });
+  });
+  try { return JSON.parse(body).data; } catch { throw httpError(502, '/documents.import: Outline returned invalid JSON'); }
+}
+const restores = createRestoreManager({ post, uploadAttachment, importFile, sleep, delayMs: RL_DELAY_MS, outlineOrigin: OUTLINE_ORIGIN });
+const MAX_RESTORE_BYTES = 1024 * 1024 * 1024;
+async function readBackupZip(p){
+  if (!p || typeof p !== 'string') throw httpError(400, 'Choose a zip to restore');
+  const abs = resolveInRoot(p);
+  if (path.extname(abs).toLowerCase() !== '.zip') throw httpError(400, 'Only .zip backups can be restored');
+  const stat = await fsp.stat(abs).catch(() => null);
+  if (!stat || !stat.isFile()) throw httpError(404, 'Backup zip not found');
+  if (stat.size > MAX_RESTORE_BYTES) throw httpError(400, 'Backups larger than 1 GB cannot be restored');
+  return { abs, buffer: await fsp.readFile(abs) };
+}
+// Dry run: what would be created. Nothing is sent to Outline.
+api.post('/restore.plan', async (req, res) => {
+  try {
+    const { buffer } = await readBackupZip(req.body?.path);
+    const plan = await planFromZip(buffer, { outlineOrigin: OUTLINE_ORIGIN });
+    res.json({ ok: true, ...plan.summary });
+  } catch(e){ replyErr(res, e); }
+});
+api.post('/restore.start', async (req, res) => {
+  try {
+    const collectionId = requireId(req.body?.collectionId);
+    const mode = req.body?.mode === 'root' ? 'root' : 'page';
+    const { abs, buffer } = await readBackupZip(req.body?.path);
+    const zipName = path.basename(abs);
+    const rawTitle = typeof req.body?.pageTitle === 'string' ? req.body.pageTitle.trim() : '';
+    const pageTitle = (rawTitle || `Restored from ${zipName.replace(/\.zip$/i, '')} (${new Date().toLocaleDateString()})`).slice(0, 200);
+    const plan = await planFromZip(buffer, { outlineOrigin: OUTLINE_ORIGIN });
+    const job = await restores.start({ plan, zipName, zipPath: abs, collectionId, mode, pageTitle, publish: req.body?.publish !== false });
+    res.json({ ok: true, job });
+  } catch(e){ replyErr(res, e); }
+});
+api.get('/restore.status', (req, res) => {
+  const id = typeof req.query.id === 'string' ? req.query.id : '';
+  const job = id ? restores.status(id) : restores.latest();
+  if (!job) return res.status(id ? 404 : 200).json({ ok: !id, job: null });
+  res.json({ ok: true, job });
+});
+api.post('/restore.cancel', (req, res) => {
+  const job = restores.cancel(String(req.body?.id || ''));
+  if (!job) return res.status(404).json({ error: 'No such restore' });
+  res.json({ ok: true, job });
+});
+api.post('/restore.retry', (req, res) => {
+  try {
+    const job = restores.retry(String(req.body?.id || ''));
+    if (!job) return res.status(404).json({ error: 'No such restore' });
+    res.json({ ok: true, job });
   } catch(e){ replyErr(res, e); }
 });
 
@@ -564,6 +663,29 @@ function uniqueSibling(base, used){
   return candidate;
 }
 
+// "Outline re-import": a Markdown zip shaped for Outline's own Markdown importer (Settings → Import).
+// The top folder is the collection's real name (it becomes the collection), pages nest as
+// Page.md + Page/ folders in sidebar order, titles come from YAML front matter, attachments sit in
+// attachments/, and links between pages are relative .md paths the importer turns into mentions.
+const OUTLINE_IMPORT = 'outline-import';
+const IMPORT_SUFFIX = ' (Outline import)';
+function exportProfile(format, layout){
+  const requested = typeof format === 'string' && format ? format : 'outline-markdown';
+  if (requested === OUTLINE_IMPORT) return { requested, format: 'outline-markdown', layout: 'nested', forImport: true };
+  return { requested, format: requested, layout, forImport: false };
+}
+function zipRootDir(name, profile){
+  return profile.forImport ? safeSegment(name, 'Collection') : safe(name);
+}
+// Outline page URLs end in a 10-character url id: /doc/getting-started-AbCdEf1234
+function urlIdOf(url){
+  const m = /-([A-Za-z0-9]{10})$/.exec(String(url || '').split(/[?#]/)[0]) || /\/doc\/([A-Za-z0-9]{10})$/.exec(String(url || ''));
+  return m ? m[1] : null;
+}
+const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Markdown links to Outline pages, relative (/doc/…) or on this Outline's own host.
+const DOC_LINK = new RegExp(`\\]\\((?:${escapeRegExp(OUTLINE_ORIGIN)})?/doc/(?:[^\\s)#?]*-)?([A-Za-z0-9]{10})((?:#[^\\s)]*)?)\\)`, 'g');
+
 // Plans every page's path from the collection tree before anything is fetched, so names are
 // unique among siblings and each page's sub-pages sit in a folder named exactly like the page.
 function planDocuments(nodes, rootDir, layout){
@@ -576,10 +698,10 @@ function planDocuments(nodes, rootDir, layout){
     const title = node.title || node.id;
     let entry;
     if (layout === 'flat') {
-      entry = { id: node.id, title, parentId, dir: `${rootDir}/${safe(title)}`, depth: 1, flat: true };
+      entry = { id: node.id, title, url: node.url || null, parentId, dir: `${rootDir}/${safe(title)}`, depth: 1, flat: true };
     } else {
       const base = uniqueSibling(nestedName(title), usedIn(folder));
-      entry = { id: node.id, title, parentId, dir: folder, base, depth, childFolder: `${folder}/${base}` };
+      entry = { id: node.id, title, url: node.url || null, parentId, dir: folder, base, depth, childFolder: `${folder}/${base}` };
     }
     plan.push(entry);
     const children = node.children || [];
@@ -590,25 +712,33 @@ function planDocuments(nodes, rootDir, layout){
   return plan;
 }
 
-async function exportDocsThrottled(nodes, baseDir, archive, format, layout = DEFAULT_LAYOUT){
-  const plan = planDocuments(nodes, baseDir, layout);
+async function exportDocsThrottled(nodes, baseDir, archive, profile){
+  const plan = planDocuments(nodes, baseDir, profile.layout);
   // Attachments already written in this export (nested layout shares one folder per collection).
   const attachments = new Map();
+  // For re-import: url id of every page in this collection -> its path in the zip.
+  const pagePaths = new Map();
+  if (profile.forImport) {
+    for (const entry of plan) { const u = urlIdOf(entry.url); if (u) pagePaths.set(u, `${entry.dir}/${entry.base}.md`); }
+  }
   const documents = [];
   for (const entry of plan) {
-    const written = await exportDoc(entry, archive, format, { rootDir: baseDir, attachments });
-    documents.push({ id: entry.id, title: written.title, parentId: entry.parentId, path: written.path });
+    const written = await exportDoc(entry, archive, profile, { rootDir: baseDir, attachments, pagePaths });
+    const doc = { id: entry.id, title: written.title, parentId: entry.parentId, path: written.path };
+    if (entry.url) doc.url = entry.url;
+    documents.push(doc);
     await sleep(RL_DELAY_MS);
   }
   return documents;
 }
 // Records Outline's page hierarchy and order. In the flat layout this is the only place the
 // hierarchy survives; in the nested layout it also keeps the exact sidebar order and the ids.
-function appendStructure(archive, rootDir, collection, documents, layout = DEFAULT_LAYOUT){
-  const structure = { type: 'outline-exporter-structure', version: 1, layout, exportedAt: new Date().toISOString(), collection, documents };
+function appendStructure(archive, rootDir, collection, documents, profile){
+  const structure = { type: 'outline-exporter-structure', version: 1, layout: profile.layout, format: profile.requested, exportedAt: new Date().toISOString(), collection, documents };
   archive.append(JSON.stringify(structure, null, 2), { name: `${rootDir}/_structure.json` });
 }
-async function exportDoc(entry, archive, format, { rootDir, attachments }){
+async function exportDoc(entry, archive, profile, { rootDir, attachments, pagePaths }){
+  const { format, forImport } = profile;
   const docId = entry.id;
   const info = await post('/documents.info', { id: docId });
   const title = info?.data?.title || entry.title || docId;
@@ -616,8 +746,10 @@ async function exportDoc(entry, archive, format, { rootDir, attachments }){
 
   // Flat: per-page folder next to the page. Nested: one shared folder at the collection root,
   // reached from a page `depth` folders down via the matching number of "../".
-  const attachmentsDir = entry.flat ? `${entry.dir}/_attachments/${safe(title)}` : `${rootDir}/_attachments`;
-  const linkPrefix = entry.flat ? `./_attachments/${safe(title)}/` : `${'../'.repeat(entry.depth)}_attachments/`;
+  // Outline's importer recognises a folder named "attachments"; our own exports use "_attachments".
+  const sharedFolder = forImport ? 'attachments' : '_attachments';
+  const attachmentsDir = entry.flat ? `${entry.dir}/_attachments/${safe(title)}` : `${rootDir}/${sharedFolder}`;
+  const linkPrefix = entry.flat ? `./_attachments/${safe(title)}/` : `${'../'.repeat(entry.depth)}${sharedFolder}/`;
 
   const rx = /\/api\/attachments\.redirect\?id=([0-9a-f-]{36})/gi;
   const seen = new Set();
@@ -664,11 +796,25 @@ async function exportDoc(entry, archive, format, { rootDir, attachments }){
     archive.append(page, { name: path });
     return { title, path };
   }
+  const path = `${entry.dir}/${fileBase}.md`;
+  if (forImport) {
+    // Links to pages in this collection become relative .md paths, which the importer turns into mentions.
+    text = text.replace(DOC_LINK, (m, urlId, anchor) => {
+      const target = pagePaths.get(urlId);
+      return target ? `](${posixRelative(entry.dir, target)}${anchor || ''})` : m;
+    });
+    // The importer takes the title from front matter; the body's own leading heading would repeat it.
+    text = text.replace(/^\s*#[ \t]+.*\r?\n+/, '');
+    archive.append(`---\ntitle: ${JSON.stringify(String(title))}\n---\n\n` + text, { name: path });
+    return { title, path };
+  }
   // A JSON string is a valid YAML double-quoted scalar, with quotes, backslashes and newlines escaped.
   const front = `---\ntitle: ${JSON.stringify(String(title))}\nid: ${JSON.stringify(String(docId))}\n---\n\n`;
-  const path = `${entry.dir}/${fileBase}.md`;
   archive.append(front + text, { name: path });
   return { title, path };
+}
+function posixRelative(fromDir, toPath){
+  return path.posix.relative(fromDir, toPath) || path.posix.basename(toPath);
 }
 async function resolveAttachment(id){
   const r = await fetch(`${BASE}/attachments.redirect`, {

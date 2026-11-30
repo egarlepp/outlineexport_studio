@@ -9,13 +9,13 @@ and keeps your folders and sub-pages as they are in Outline.
 
 > Independent project, not affiliated with or endorsed by Outline / General Outline, Inc.
 
-**Version:** 1.0.0 (see [Versioning](#versioning) and the [changelog](#changelog))
+**Version:** 1.1.0 (see [Versioning](#versioning) and the [changelog](#changelog))
 
 ## What's included
 
 | Part | What it does |
 |---|---|
-| **Exporter** (`server.js`, `public/`) | A small local web app. Lists your collections, exports them as Markdown, HTML or JSON zips, and saves them to a folder or downloads them. |
+| **Exporter** (`server.js`, `lib/`, `public/`) | A small local web app. Lists your collections, exports them as Markdown, HTML or JSON zips (or a zip Outline can import again), saves them to a folder or downloads them, and restores backups into Outline. |
 | **Backup Viewer** (`tools/Outline-Backup-Viewer.html`) | A single HTML file you open in your browser. Reads the exported zips directly and shows them like Outline: sidebar, search, page tree. Lets you rearrange, hide and edit pages, and export a tidied copy. Nothing is uploaded. |
 | **Zip fixer** (`tools/Fix-OutlineZips.ps1`) | A PowerShell script that shortens names inside zips so Windows can extract them without "path too long" errors. |
 | **Launcher** (`Run-OutlineExporter.ps1`) | Installs dependencies, starts the exporter and opens it in your browser (Windows). |
@@ -67,8 +67,9 @@ Then open `http://localhost:8787/`.
    whether an API key is set, and who you're connected as. The page can't change these. To use a
    different address or key, restart the launcher with new values.
 2. **Choose export options.**
-   - **Export format:** Markdown, HTML, or JSON. JSON is only available from native exports;
-     fallback exports write Markdown instead, and the page warns you.
+   - **Export format:** Markdown, HTML, JSON, or **Outline re-import**. JSON is only available from
+     native exports; fallback exports write Markdown instead, and the page warns you. See
+     [Putting content back into Outline](#putting-content-back-into-outline) for re-import.
    - **Folder layout:** *Nested* (default) keeps Outline's page tree as folders; *Flat* puts each
      page in its own folder, as earlier exports did. See [Folder layout](#folder-layout).
    - **Save mode:** *Save to server folder* writes zips under `ExportBase`, optionally in a
@@ -84,6 +85,52 @@ Then open `http://localhost:8787/`.
 5. **Profile** saves your options and selected collections to `profile.json` on the server, so a
    regular backup is: start the exporter → **Load and apply profile** → **Load collections** →
    **Export selected**.
+
+## Putting content back into Outline
+
+There are two ways, depending on who does it:
+
+| | Outline re-import zip | Restore tab |
+|---|---|---|
+| Who | An Outline **admin** imports the zip | **Anyone** whose API key can add pages to the target collection |
+| How | Export with format **Outline re-import (Markdown zip)**, then in Outline: **Settings → Import → Markdown** | **Restore** tab (or **Restore** on a Downloads row) → **Check backup** → **Restore** |
+| Result | A new collection named after the original | Pages added to a collection you choose, under a new page or at the top |
+| Works from | New exports in this format (Outline's own Markdown export also works) | Any backup zip in the export folder: this tool's zips (Markdown or HTML, nested or flat, old or new) and Outline's own Markdown exports |
+
+Both keep the page tree, page order, titles, images and files, and links between pages. Neither keeps
+authors, dates, comments, version history, page ids, icons or sharing settings: Outline creates new
+pages owned by the person doing the import.
+
+### Outline re-import zip
+The **Outline re-import (Markdown zip)** format writes `<Collection> (Outline import).zip`, shaped for
+Outline's Markdown importer:
+- the top folder has the collection's real name, which becomes the new collection's name;
+- pages nest as `Page.md` beside a `Page/` folder, in sidebar order (the importer keeps the zip's order);
+- each page's title is in YAML front matter (`title: "…"`), and the body doesn't repeat it;
+- images and files are in `attachments/`, linked relatively;
+- links to other pages in the collection are relative `.md` paths, which the importer turns into links
+  to the new pages.
+
+It always uses the nested layout. Collections that use native export get Outline's own Markdown
+export instead, which Outline imports as is. Importing is admin-only in Outline.
+
+### Restore tab
+Restore recreates a backup's pages through Outline's API with the key the exporter was started with.
+1. Choose the zip and the collection to restore into.
+2. **Check backup** reads the zip and shows the pages it found, in order, with the number of images and
+   links. Nothing is sent to Outline.
+3. Choose **Under a new page** (the default: everything goes under one new page, so a restore you
+   don't want is removed by deleting that page) or **At the top of the collection**, and whether
+   pages are published or created as drafts.
+4. **Restore** creates the pages parents first, uploads each image or file once, and then points
+   links between restored pages at the new pages. Progress and a log are shown as it runs; **Cancel**
+   stops after the current page, and **Retry failed pages** tries again without recreating pages
+   that worked.
+
+A record of each restore (which pages were created, and any failures) is saved next to the zip as
+`<zip>.restore-<date>.json`. Restoring the same backup twice creates the pages twice. Markdown pages
+are created with `documents.create`; HTML pages with `documents.import`, which converts them.
+Backups larger than 1 GB aren't supported, and one restore runs at a time.
 
 ## Folder layout
 
@@ -279,6 +326,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server.js ./
+COPY lib ./lib
 COPY public ./public
 ENV PORT=8787 HOST=0.0.0.0 OUTLINE_BASE=https://your-team.getoutline.com/api EXPORT_BASE=/data
 EXPOSE 8787
@@ -304,6 +352,8 @@ npm test
 - that paths outside the export folder are refused, and errors carry no stack traces;
 - the request guards and rate limiting;
 - that the page's scripts are served locally;
+- the Outline re-import zip and the Restore tab against a mock Outline API (page tree, uploads,
+  links, Markdown and HTML backups, refused input);
 - that this README's version matches `package.json`.
 
 CI runs it on Node 20 and 22 for every pull request.
@@ -340,6 +390,15 @@ To release:
 missing.
 
 ## Changelog
+
+### 1.1.0
+- New **Outline re-import (Markdown zip)** export format, for Outline's Settings → Import → Markdown:
+  real collection name, nested pages in sidebar order, front-matter titles, `attachments/`, and links
+  between pages as relative `.md` paths.
+- New **Restore** tab: recreate a backup's pages in a collection through Outline's API, without admin
+  rights. Check first, restore under a new page or at the top, uploads images once, relinks pages,
+  cancel and retry, and a restore record next to the zip.
+- `_structure.json` now records each page's Outline URL and the export format.
 
 ### 1.0.0
 First public release.
